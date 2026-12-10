@@ -1015,6 +1015,16 @@ function App({user}){
    <footer className="text-center text-sm py-6" style=${{color:'var(--muted)'}}>אקסלית (EXCELIT) · פותח על ידי TNG</footer>
   </div>`;
 }
+class ErrBoundary extends React.Component{
+  constructor(p){super(p);this.state={e:null}}
+  static getDerivedStateFromError(e){return{e}}
+  componentDidCatch(e,i){console.error('APP CRASH',e,i)}
+  render(){const e=this.state.e;if(!e)return this.props.children;
+    return React.createElement('main',{style:{padding:24,fontFamily:'sans-serif',direction:'ltr',textAlign:'left'}},
+      React.createElement('h2',{style:{color:'#B91C1C'}},'שגיאה באפליקציה / App error'),
+      React.createElement('pre',{style:{whiteSpace:'pre-wrap',background:'#f3f4f6',padding:12,borderRadius:8}},String(e&&e.stack||e)),
+      React.createElement('button',{onClick:()=>location.reload(),style:{padding:'6px 14px',marginTop:8}},'רענון'))}
+}
 function AuthGate(){
   const[st,setSt]=useState('loading');const[user,setUser]=useState(null);const[email,setEmail]=useState('');const[pw,setPw]=useState('');const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
   useEffect(()=>{
@@ -1041,7 +1051,7 @@ function AuthGate(){
      <footer className="mt-8 text-sm text-center" style=${{color:'rgba(255,255,255,.8)'}}>פותח על ידי TNG</footer></div></main>`;
   return html`<${App} key=${user.id} user=${user}/>`;
 }
-ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(AuthGate));
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(ErrBoundary,null,React.createElement(AuthGate)));
 </script>
 </body>
 </html>
