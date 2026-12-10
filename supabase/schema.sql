@@ -12,9 +12,7 @@ create table if not exists public.docs (
 
 create index if not exists docs_collection_idx on public.docs (collection);
 
--- הרשאות ברמת שורה: רק משתמשים מחוברים (authenticated) יכולים לקרוא ולכתוב.
--- חשוב: לכבות הרשמה עצמית ב-Authentication -> Providers -> Email -> "Allow new users to sign up",
--- ולהוסיף את חברות הצוות ידנית ב-Authentication -> Users.
+-- הרשאות: הגישה פתוחה למי שמחזיק בכתובת האתר (ללא התחברות עם אימייל). הבחירה בשם/מנהל נעשית באפליקציה.
 alter table public.docs enable row level security;
 
 drop policy if exists "docs_select" on public.docs;
@@ -22,10 +20,10 @@ drop policy if exists "docs_insert" on public.docs;
 drop policy if exists "docs_update" on public.docs;
 drop policy if exists "docs_delete" on public.docs;
 
-create policy "docs_select" on public.docs for select to authenticated using (true);
-create policy "docs_insert" on public.docs for insert to authenticated with check (true);
-create policy "docs_update" on public.docs for update to authenticated using (true) with check (true);
-create policy "docs_delete" on public.docs for delete to authenticated using (true);
+create policy "docs_select" on public.docs for select to anon, authenticated using (true);
+create policy "docs_insert" on public.docs for insert to anon, authenticated with check (true);
+create policy "docs_update" on public.docs for update to anon, authenticated using (true) with check (true);
+create policy "docs_delete" on public.docs for delete to anon, authenticated using (true);
 
 -- עדכון חלקי (merge) של מסמך קיים, כמו update ב-Firestore.
 -- מחזיר true אם המסמך קיים ועודכן, אחרת false.

@@ -1034,26 +1034,9 @@ function App(){
   </div>`;
 }
 function AuthGate(){
-  const[st,setSt]=useState('loading');const[email,setEmail]=useState('');const[pw,setPw]=useState('');const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
-  useEffect(()=>{
-    if(!sb){setSt('noconfig');return}
-    sb.auth.getSession().then(({data})=>{if(data.session){_sessionResolve();setSt('in')}else setSt('out')});
-    const{data:l}=sb.auth.onAuthStateChange((ev,session)=>{if(session){_sessionResolve();setSt('in')}else setSt('out')});
-    return()=>l.subscription.unsubscribe()},[]);
-  const login=async()=>{if(!email.trim()||!pw||busy)return;setBusy(true);setErr('');
-    const{error}=await sb.auth.signInWithPassword({email:email.trim(),password:pw});
-    if(error)setErr('אימייל או סיסמה שגויים');setBusy(false)};
-  if(st==='loading')return html`<main className="min-h-screen flex items-center justify-center" style=${{color:'var(--muted)'}}>טוען…</main>`;
-  if(st==='noconfig')return html`<main className="min-h-screen flex items-center justify-center p-4"><div className="card max-w-md"><h1 className="font-bold text-xl mb-2">חסרה הגדרת Supabase</h1><p style=${{color:'var(--muted)'}}>יש להגדיר את משתני הסביבה SUPABASE_URL ו-SUPABASE_ANON_KEY בפרויקט ב-Vercel ולבצע פריסה מחדש (ראו README).</p></div></main>`;
-  if(st==='out')return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
-    <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-4xl font-bold">אקסלית</h1><div style=${{letterSpacing:'.4em',opacity:.85,fontWeight:500}} dir="ltr">EXCELIT</div></div>
-     <div className="card" style=${{boxShadow:'0 12px 40px rgba(0,0,0,.35)'}}>
-      <label className="block mb-1 text-sm" htmlFor="em">אימייל</label><input id="em" type="email" autoComplete="username" className="inp w-full mb-3" value=${email} onChange=${e=>setEmail(e.target.value)} dir="ltr"/>
-      <label className="block mb-1 text-sm" htmlFor="pw">סיסמה</label><input id="pw" type="password" autoComplete="current-password" className="inp w-full mb-2" value=${pw} onChange=${e=>{setPw(e.target.value);setErr('')}} onKeyDown=${e=>e.key==='Enter'&&login()} dir="ltr"/>
-      <div role="alert" className="text-sm mb-2" style=${{color:'var(--bad)',minHeight:20}}>${err}</div>
-      <button className="btn btn-p w-full" disabled=${!email.trim()||!pw||busy} onClick=${login}>התחברות</button></div></div>
-    <footer className="mt-8 text-sm" style=${{color:'rgba(255,255,255,.8)'}}>פותח על ידי TNG</footer></main>`;
-  return html`<${React.Fragment}><${App}/><div style=${{position:'fixed',bottom:8,left:8,zIndex:30}}><button className="btn" style=${{padding:'2px 10px',fontSize:12,opacity:.85}} onClick=${()=>sb.auth.signOut()}>התנתקות מהחשבון</button></div></${React.Fragment}>`;
+  useEffect(()=>{_sessionResolve()},[]);
+  if(!sb)return html`<main className="min-h-screen flex items-center justify-center p-4"><div className="card max-w-md"><h1 className="font-bold text-xl mb-2">חסרה הגדרת Supabase</h1><p style=${{color:'var(--muted)'}}>יש להגדיר את משתני הסביבה SUPABASE_URL ו-SUPABASE_ANON_KEY בפרויקט ב-Vercel ולבצע פריסה מחדש (ראו README).</p></div></main>`;
+  return html`<${App}/>`;
 }
 ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(AuthGate));
 </script>
