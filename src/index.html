@@ -241,16 +241,75 @@ const WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי
 const isWork=d=>new Date(d+'T00:00:00').getDay()<=4;
 const fmtD=d=>d.split('-').reverse().join('/');
 const wdName=d=>'יום '+WD[new Date(d+'T00:00:00').getDay()];
-function NamePick({onPick,names,onOut}){
-  const[u,setU]=useState('');
+const callFn=async body=>{
+  try{const{data,error}=await sb.functions.invoke('admin-users',{body});
+    if(error){let m='הפעולה נכשלה';try{const j=await error.context.json();if(j&&j.error)m=j.error}catch(e){}return{error:m}}
+    if(data&&data.error)return{error:data.error};return{data}}catch(e){return{error:'הפעולה נכשלה'}}};
+function SetupScreen({user,onDone,onOut}){
+  const hasName=!!(user.app_metadata||{}).name;
+  const[names,setNames]=useState(null);const[name,setName]=useState('');const[p1,setP1]=useState('');const[p2,setP2]=useState('');const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
+  useEffect(()=>{if(hasName)return;callFn({action:'free_names'}).then(r=>setNames(r.data?r.data.names:[]))},[]);
+  const go=async()=>{setErr('');if(!hasName&&!name)return setErr('יש לבחור את שמך מהרשימה');if(p1.length<6)return setErr('הסיסמה חייבת להכיל לפחות 6 תווים');if(p1!==p2)return setErr('הסיסמאות אינן זהות');
+    setBusy(true);const r=await callFn({action:'setup',name,password:p1});if(r.error){setErr(r.error);setBusy(false);return}
+    await sb.auth.refreshSession();setBusy(false);onDone()};
   return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
-   <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-4xl font-bold">אקסלית</h1><div style=${{letterSpacing:'.4em',opacity:.85,fontWeight:500}} dir="ltr">EXCELIT</div></div>
+   <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-3xl font-bold">ברוכה הבאה לאקסלית</h1><p className="mt-2" style=${{opacity:.85}}>כניסה ראשונה: יש לבחור שם וסיסמה אישית. מעכשיו החשבון יהיה על שמך.</p></div>
     <div className="card" style=${{boxShadow:'0 12px 40px rgba(0,0,0,.35)'}}>
-     <label className="block mb-1 text-sm" htmlFor="u">מי את? בחרי את שמך מהרשימה</label>
-     <select id="u" className="inp w-full mb-4" value=${u} onChange=${e=>setU(e.target.value)}><option value="">בחרי שם מהרשימה</option>${names.map(x=>html`<option key=${x}>${x}</option>`)}</select>
-     <button className="btn btn-p w-full mb-2" disabled=${!u} onClick=${()=>onPick(u)}>כניסה למערכת</button>
-     <button className="btn w-full" onClick=${onOut}>התנתקות</button></div>
-    <footer className="mt-8 text-sm text-center" style=${{color:'rgba(255,255,255,.8)'}}>פותח על ידי TNG</footer></div></main>`;
+     ${hasName?html`<div className="mb-3">השם שלך: <b>${user.app_metadata.name}</b></div>`:html`<label className="block mb-1 text-sm" htmlFor="sn">השם שלי</label>
+      <select id="sn" className="inp w-full mb-3" value=${name} onChange=${e=>{setName(e.target.value);setErr('')}}><option value="">${names===null?'טוען…':'בחרי את שמך מהרשימה'}</option>${(names||[]).map(x=>html`<option key=${x}>${x}</option>`)}</select>`}
+     <label className="block mb-1 text-sm" htmlFor="sp1">סיסמה חדשה</label><input id="sp1" type="password" autoComplete="new-password" className="inp w-full mb-3" value=${p1} onChange=${e=>{setP1(e.target.value);setErr('')}} dir="ltr"/>
+     <label className="block mb-1 text-sm" htmlFor="sp2">אימות סיסמה</label><input id="sp2" type="password" autoComplete="new-password" className="inp w-full mb-2" value=${p2} onChange=${e=>{setP2(e.target.value);setErr('')}} onKeyDown=${e=>e.key==='Enter'&&go()} dir="ltr"/>
+     <div role="alert" className="text-sm mb-2" style=${{color:'var(--bad)',minHeight:20}}>${err}</div>
+     <button className="btn btn-p w-full mb-2" disabled=${busy} onClick=${go}>שמירה והמשך</button>
+     <button className="btn w-full" onClick=${onOut}>התנתקות</button></div></div></main>`;
+}
+function ProfileModal({user,me,onClose}){
+  const[p1,setP1]=useState('');const[p2,setP2]=useState('');const[msg,setMsg]=useState(null);const[busy,setBusy]=useState(false);
+  const save=async()=>{setMsg(null);if(p1.length<6)return setMsg({bad:1,t:'הסיסמה חייבת להכיל לפחות 6 תווים'});if(p1!==p2)return setMsg({bad:1,t:'הסיסמאות אינן זהות'});
+    setBusy(true);const{error}=await sb.auth.updateUser({password:p1});setBusy(false);
+    if(error)setMsg({bad:1,t:'שינוי הסיסמה נכשל: '+error.message});else{setMsg({t:'הסיסמה עודכנה'});setP1('');setP2('')}};
+  return html`<div role="dialog" aria-modal="true" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.55)',zIndex:50}} onClick=${onClose}>
+   <div className="card w-full max-w-sm" onClick=${e=>e.stopPropagation()}>
+    <div className="flex items-center justify-between mb-3"><h2 className="text-xl font-bold">הפרופיל שלי</h2><button className="btn" onClick=${onClose} aria-label="סגירה">✕</button></div>
+    <div className="text-sm mb-1">שם: <b>${me}</b></div><div className="text-sm mb-4" dir="ltr" style=${{textAlign:'right'}}>${user.email}</div>
+    <h3 className="font-bold mb-2">שינוי סיסמה</h3>
+    <input type="password" autoComplete="new-password" placeholder="סיסמה חדשה" className="inp w-full mb-2" value=${p1} onChange=${e=>{setP1(e.target.value);setMsg(null)}} dir="ltr"/>
+    <input type="password" autoComplete="new-password" placeholder="אימות סיסמה" className="inp w-full mb-2" value=${p2} onChange=${e=>{setP2(e.target.value);setMsg(null)}} onKeyDown=${e=>e.key==='Enter'&&save()} dir="ltr"/>
+    <div role="status" className="text-sm mb-2" style=${{color:msg&&msg.bad?'var(--bad)':'var(--ok)',minHeight:20}}>${msg?msg.t:''}</div>
+    <button className="btn btn-p w-full" disabled=${busy||!p1} onClick=${save}>עדכון סיסמה</button></div></div>`;
+}
+function AccountsPage({names,meId}){
+  const[users,setUsers]=useState(null);const[msg,setMsg]=useState(null);const[busy,setBusy]=useState(false);const[ed,setEd]=useState(null);const[del,setDel]=useState(null);
+  const[ne,setNe]=useState('');const[np,setNp]=useState('');const[nn,setNn]=useState('');const[nr,setNr]=useState('user');
+  const load=async()=>{const r=await callFn({action:'list'});if(r.error)setMsg({bad:1,t:r.error});else setUsers(r.data.users.sort((a,b)=>(a.name||'~').localeCompare(b.name||'~','he')))};
+  useEffect(()=>{load()},[]);
+  const run=async(body,ok)=>{setBusy(true);setMsg(null);const r=await callFn(body);setBusy(false);if(r.error){setMsg({bad:1,t:r.error});return false}setMsg({t:ok});await load();return true};
+  const add=async()=>{if(await run({action:'create',email:ne,password:np,name:nn,role:nr},'החשבון נוצר. בכניסה הראשונה היא תתבקש לבחור סיסמה אישית'+(nn?'':' ושם'))){setNe('');setNp('');setNn('');setNr('user')}};
+  const free=u=>names.filter(n=>!users.some(x=>x.id!==u.id&&x.name===n));
+  return html`<div className="space-y-4">
+   <div className="card"><h2 className="font-bold text-lg mb-3">הוספת חשבון</h2>
+    <div className="grid gap-2" style=${{gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))'}}>
+     <input className="inp" placeholder="אימייל" value=${ne} onChange=${e=>setNe(e.target.value)} dir="ltr"/>
+     <input className="inp" placeholder="סיסמה זמנית (6+ תווים)" value=${np} onChange=${e=>setNp(e.target.value)} dir="ltr"/>
+     <select className="inp" value=${nn} onChange=${e=>setNn(e.target.value)}><option value="">שם: תבחר בעצמה</option>${names.filter(n=>!(users||[]).some(x=>x.name===n)).map(n=>html`<option key=${n}>${n}</option>`)}</select>
+     <select className="inp" value=${nr} onChange=${e=>setNr(e.target.value)}><option value="user">בודקת</option><option value="admin">מנהלת</option></select>
+     <button className="btn btn-p" disabled=${busy||!ne.trim()||np.length<6} onClick=${add}>הוספה</button></div></div>
+   <div role="status" className="text-sm" style=${{color:msg&&msg.bad?'var(--bad)':'var(--ok)',minHeight:20}}>${msg?msg.t:''}</div>
+   <div className="card" style=${{overflowX:'auto'}}><h2 className="font-bold text-lg mb-3">חשבונות ${users?'('+users.length+')':''}</h2>
+    ${!users?html`<div style=${{color:'var(--muted)'}}>טוען…</div>`:html`<table className="w-full text-sm"><thead><tr style=${{textAlign:'right',color:'var(--muted)'}}><th className="p-2">שם</th><th className="p-2">אימייל</th><th className="p-2">תפקיד</th><th className="p-2">סטטוס</th><th className="p-2">כניסה אחרונה</th><th className="p-2">פעולות</th></tr></thead><tbody>
+     ${users.map(u=>{const e=ed&&ed.id===u.id?ed:null;return html`<tr key=${u.id} style=${{borderTop:'1px solid var(--line, #e5e7eb)',verticalAlign:'top'}}>
+      <td className="p-2">${e?html`<select className="inp" value=${e.name} onChange=${x=>setEd({...e,name:x.target.value})}><option value="">(ללא)</option>${free(u).concat(u.name&&!free(u).includes(u.name)?[u.name]:[]).map(n=>html`<option key=${n}>${n}</option>`)}</select>`:(u.name||html`<span style=${{color:'var(--muted)'}}>טרם נבחר</span>`)}</td>
+      <td className="p-2" dir="ltr" style=${{textAlign:'right'}}>${u.email}</td>
+      <td className="p-2">${e&&u.id!==meId?html`<select className="inp" value=${e.role} onChange=${x=>setEd({...e,role:x.target.value})}><option value="user">בודקת</option><option value="admin">מנהלת</option></select>`:(u.role==='admin'?'מנהלת':'בודקת')}</td>
+      <td className="p-2">${u.disabled?'מושבת':u.must_setup?'ממתין להגדרה ראשונה':'פעיל'}</td>
+      <td className="p-2">${u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString('he-IL'):'—'}</td>
+      <td className="p-2">${e?html`<div className="flex flex-col gap-2" style=${{minWidth:190}}>
+        <input className="inp" placeholder="סיסמה זמנית חדשה (לא חובה)" value=${e.password} onChange=${x=>setEd({...e,password:x.target.value})} dir="ltr"/>
+        <div className="flex gap-2"><button className="btn btn-p" disabled=${busy} onClick=${async()=>{const b={action:'update',id:u.id,name:e.name,role:e.role};if(e.password)b.password=e.password;if(await run(b,'החשבון עודכן'))setEd(null)}}>שמירה</button><button className="btn" onClick=${()=>setEd(null)}>ביטול</button></div></div>`
+       :del===u.id?html`<div className="flex gap-2"><button className="btn" style=${{color:'var(--bad)'}} disabled=${busy} onClick=${async()=>{await run({action:'delete',id:u.id},'החשבון נמחק');setDel(null)}}>למחוק לצמיתות?</button><button className="btn" onClick=${()=>setDel(null)}>ביטול</button></div>`
+       :html`<div className="flex flex-wrap gap-2"><button className="btn" onClick=${()=>setEd({id:u.id,name:u.name,role:u.role,password:''})}>עריכה</button>${u.id!==meId&&html`<button className="btn" disabled=${busy} onClick=${()=>run({action:'update',id:u.id,disabled:!u.disabled},u.disabled?'החשבון הופעל':'החשבון הושבת')}>${u.disabled?'הפעלה':'השבתה'}</button><button className="btn" onClick=${()=>setDel(u.id)}>מחיקה</button>`}</div>`}</td></tr>`})}
+    </tbody></table>`}
+    <p className="text-sm mt-3" style=${{color:'var(--muted)'}}>איפוס סיסמה: לחצי עריכה והזיני סיסמה זמנית. בכניסה הבאה היא תתבקש לבחור סיסמה חדשה. מחיקת חשבון לא מוחקת את התיקים שנרשמו על שמה.</p></div></div>`;
 }
 function AttendanceDrawer({names,att,day,onClose,focusName}){
   const nowT=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
@@ -997,12 +1056,11 @@ function MonthsPage({me,isAdmin,names,months,mrows,olds,third}){
 
 function App({user}){
   const admin=(user.app_metadata||{}).role==='admin';
-  const[me,setMe]=useState(()=>(user.user_metadata||{}).name||(admin?(user.email||'מנהל'):null));const[page,setPage]=useState(1);const[attForce,setAttForce]=useState(false);
+  const me=(user.app_metadata||{}).name||user.email||'';const[prof,setProf]=useState(false);const[page,setPage]=useState(1);const[attForce,setAttForce]=useState(false);
   const{reqs,olds,man,att,third,pages,prows,months,mrows,names,status,canWrite}=useStore();const day=useToday();
-  if(!me)return html`<${NamePick} names=${names} onOut=${()=>sb.auth.signOut()} onPick=${n=>{setMe(n);setPage(1);sb.auth.updateUser({data:{name:n}})}}/>`;
   const todays=reqs.filter(r=>r.date===day);
   const needAtt=!admin&&status==='live'&&isWork(day)&&!att.some(a=>a.name===me&&a.date===day&&a.tin);
-  const tabs=[[1,'הבדיקות שלי'],[2,'בדיקות שניות'],[3,'בדיקת תיקים ישנים'],[5,'בדיקות שלישיות'],[6,'בדיקה לפי חודשים'],...pages.map(p=>['c:'+p.id,p.title]),...(admin?[[4,'לוח בקרה']]:[])];
+  const tabs=[[1,'הבדיקות שלי'],[2,'בדיקות שניות'],[3,'בדיקת תיקים ישנים'],[5,'בדיקות שלישיות'],[6,'בדיקה לפי חודשים'],...pages.map(p=>['c:'+p.id,p.title]),...(admin?[[4,'לוח בקרה'],[7,'חשבונות']]:[])];
   const cur=tabs.some(t=>t[0]===page)?page:1;
   const st={live:['#4ADE80','מסונכרן עם מסד הנתונים המשותף בזמן אמת'],loading:['#FBBF24','מתחבר…'],slow:['#FBBF24','החיבור איטי, ייתכן שהנתונים לא מעודכנים'],error:['#F87171','אין גישה למסד הנתונים']}[status]||['#FBBF24',''];
   return html`<div>
@@ -1010,12 +1068,13 @@ function App({user}){
     <div className="max-w-6xl mx-auto px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
      <div className="flex items-center gap-2"><${Logo} s=${28}/><span className="font-bold text-lg">אקסלית</span><span dir="ltr" style=${{letterSpacing:'.2em',opacity:.75,fontSize:12}}>EXCELIT</span></div>
      <div className="flex items-center gap-3 text-sm"><span><span className="dot ml-1" style=${{background:st[0]}}></span>${st[1]}</span><span>שלום, ${me}${admin?' (מנהל)':''}</span>
-      <button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>sb.auth.signOut()}>התנתקות</button>${!admin&&html`<button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setMe(null)}>שם שגוי? החלפה</button>`}</div></div>
+      <button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setProf(true)}>הפרופיל שלי</button><button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>sb.auth.signOut()}>התנתקות</button></div></div>
     <nav className="nav max-w-6xl mx-auto px-4 flex overflow-x-auto">${tabs.map(([k,l])=>html`<button key=${k} aria-current=${cur===k?'page':undefined} onClick=${()=>setPage(k)}>${l}</button>`)}</nav>
    </header>
-   <main className=${'max-w-6xl mx-auto p-4'+(needAtt?' locked':'')} aria-disabled=${needAtt?'true':undefined} inert=${needAtt?'':undefined}>${!canWrite&&html`<div className="card mb-4" style=${{color:'var(--q)',background:'var(--qbg)'}}>יש לך הרשאת צפייה בלבד, ולכן אי אפשר להוסיף או לערוך. בקשי מבעלת המערכת הרשאת Contributor.</div>`}${status==='loading'?html`<div className="card">טוען נתונים…</div>`:status==='error'?html`<div className="card" style=${{color:'var(--bad)'}}>אין גישה למסד הנתונים. ודאי שאת מחוברת ל-Claude ושהמערכת שותפה איתך, ואז רענני את הדף.</div>`:cur===1?html`<${MyChecks} me=${me} reqs=${todays} names=${names} day=${day} man=${man} att=${att} admin=${admin}/>`:cur===2?html`<${Second} me=${me} reqs=${todays} names=${names} day=${day}/>`:cur===3?html`<${OldFiles} me=${me} olds=${olds} names=${names} isAdmin=${admin}/>`:cur===6?html`<${MonthsPage} me=${me} isAdmin=${admin} names=${names} months=${months} mrows=${mrows} olds=${olds} third=${third}/>`:cur===5?html`<${ThirdPage} me=${me} olds=${olds} third=${third} names=${names} isAdmin=${admin}/>`:typeof cur==='string'?html`<${CustomPage} page=${pages.find(p=>'c:'+p.id===cur)} rows=${prows.filter(r=>r.pid===cur.slice(2))} isAdmin=${admin} me=${me} names=${names}/>`:cur===4&&admin?html`<${Dashboard} reqs=${reqs} olds=${olds} names=${names} day=${day} man=${man} att=${att} third=${third} pages=${pages} prows=${prows} me=${me} mrows=${mrows} months=${months}/>`:null}</main>
+   <main className=${'max-w-6xl mx-auto p-4'+(needAtt?' locked':'')} aria-disabled=${needAtt?'true':undefined} inert=${needAtt?'':undefined}>${!canWrite&&html`<div className="card mb-4" style=${{color:'var(--q)',background:'var(--qbg)'}}>יש לך הרשאת צפייה בלבד, ולכן אי אפשר להוסיף או לערוך. בקשי מבעלת המערכת הרשאת Contributor.</div>`}${status==='loading'?html`<div className="card">טוען נתונים…</div>`:status==='error'?html`<div className="card" style=${{color:'var(--bad)'}}>אין גישה למסד הנתונים. ודאי שאת מחוברת ל-Claude ושהמערכת שותפה איתך, ואז רענני את הדף.</div>`:cur===1?html`<${MyChecks} me=${me} reqs=${todays} names=${names} day=${day} man=${man} att=${att} admin=${admin}/>`:cur===2?html`<${Second} me=${me} reqs=${todays} names=${names} day=${day}/>`:cur===3?html`<${OldFiles} me=${me} olds=${olds} names=${names} isAdmin=${admin}/>`:cur===6?html`<${MonthsPage} me=${me} isAdmin=${admin} names=${names} months=${months} mrows=${mrows} olds=${olds} third=${third}/>`:cur===5?html`<${ThirdPage} me=${me} olds=${olds} third=${third} names=${names} isAdmin=${admin}/>`:typeof cur==='string'?html`<${CustomPage} page=${pages.find(p=>'c:'+p.id===cur)} rows=${prows.filter(r=>r.pid===cur.slice(2))} isAdmin=${admin} me=${me} names=${names}/>`:cur===7&&admin?html`<${AccountsPage} names=${names} meId=${user.id}/>`:cur===4&&admin?html`<${Dashboard} reqs=${reqs} olds=${olds} names=${names} day=${day} man=${man} att=${att} third=${third} pages=${pages} prows=${prows} me=${me} mrows=${mrows} months=${months}/>`:null}</main>
    ${needAtt&&!attForce&&html`<div role="alertdialog" aria-modal="true" aria-label="לא עדכנת נוכחות" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.55)',zIndex:45}}><div className="card w-full max-w-sm text-center space-y-3"><h2 className="text-xl font-bold">לא עדכנת נוכחות</h2><p style=${{color:'var(--muted)'}}>כדי להתחיל לעבוד יש לעדכן שעת כניסה בנוכחות. עד אז הכפתורים והשדות במערכת חסומים.</p><button className="btn btn-p" onClick=${()=>setAttForce(true)}>עדכון נוכחות</button></div></div>`}
    ${needAtt&&attForce&&html`<${AttendanceDrawer} names=${names} att=${att} day=${day} focusName=${me} onClose=${()=>setAttForce(false)}/>`}
+   ${prof&&html`<${ProfileModal} user=${user} me=${me} onClose=${()=>setProf(false)}/>`}
    <footer className="text-center text-sm py-6" style=${{color:'var(--muted)'}}>אקסלית (EXCELIT) · פותח על ידי TNG</footer>
   </div>`;
 }
@@ -1040,19 +1099,17 @@ function AuthGate(){
   const login=async()=>{if(!email.trim()||!pw||busy)return;setBusy(true);setErr('');
     const{error}=await sb.auth.signInWithPassword({email:email.trim(),password:pw});
     if(error)setErr('אימייל או סיסמה שגויים');setBusy(false)};
-  const google=async()=>{setErr('');const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});if(error)setErr('ההתחברות עם גוגל נכשלה')};
   if(st==='loading')return html`<main className="min-h-screen flex items-center justify-center" style=${{color:'var(--muted)'}}>טוען…</main>`;
   if(st==='noconfig')return html`<main className="min-h-screen flex items-center justify-center p-4"><div className="card max-w-md"><h1 className="font-bold text-xl mb-2">חסרה הגדרת Supabase</h1><p style=${{color:'var(--muted)'}}>יש להגדיר את משתני הסביבה SUPABASE_URL ו-SUPABASE_ANON_KEY בפרויקט ב-Vercel ולבצע פריסה מחדש (ראו README).</p></div></main>`;
   if(st==='out')return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
     <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-4xl font-bold">אקסלית</h1><div style=${{letterSpacing:'.4em',opacity:.85,fontWeight:500}} dir="ltr">EXCELIT</div><p className="mt-2" style=${{opacity:.85}}>ניהול ובקרת תיקים לצוות חשבות</p></div>
      <div className="card" style=${{boxShadow:'0 12px 40px rgba(0,0,0,.35)'}}>
-      <button className="btn w-full mb-3" onClick=${google}>התחברות עם Google</button>
-      <div className="text-center text-sm mb-3" style=${{color:'var(--muted)'}}>או</div>
       <label className="block mb-1 text-sm" htmlFor="em">אימייל</label><input id="em" type="email" autoComplete="username" className="inp w-full mb-3" value=${email} onChange=${e=>setEmail(e.target.value)} dir="ltr"/>
       <label className="block mb-1 text-sm" htmlFor="pw">סיסמה</label><input id="pw" type="password" autoComplete="current-password" className="inp w-full mb-2" value=${pw} onChange=${e=>{setPw(e.target.value);setErr('')}} onKeyDown=${e=>e.key==='Enter'&&login()} dir="ltr"/>
       <div role="alert" className="text-sm mb-2" style=${{color:'var(--bad)',minHeight:20}}>${err}</div>
       <button className="btn btn-p w-full" disabled=${!email.trim()||!pw||busy} onClick=${login}>התחברות</button></div>
      <footer className="mt-8 text-sm text-center" style=${{color:'rgba(255,255,255,.8)'}}>פותח על ידי TNG</footer></div></main>`;
+  if((user.app_metadata||{}).role!=='admin'&&(user.app_metadata||{}).must_setup!==false)return html`<${SetupScreen} key=${user.id} user=${user} onDone=${()=>{}} onOut=${()=>sb.auth.signOut()}/>`;
   return html`<${App} key=${user.id} user=${user}/>`;
 }
 ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(ErrBoundary,null,React.createElement(AuthGate)));
