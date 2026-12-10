@@ -1,0 +1,65 @@
+# אקסלית (EXCELIT)
+
+ניהול ובקרת תיקים לצוות חשבות. פותח על ידי TNG.
+
+אתר סטטי (React + Tailwind + Recharts, נטענים מ-CDN) שמתחבר ל-**Supabase** (מסד נתונים + סנכרון בזמן אמת + התחברות) ונפרס ב-**Vercel**.
+
+## מבנה הפרויקט
+
+```
+src/index.html        האפליקציה כולה (קובץ אחד)
+scripts/build.mjs     בנייה: מעתיק ל-public ויוצר config.js ממשתני סביבה
+supabase/schema.sql   טבלה, הרשאות (RLS), פונקציית עדכון ו-Realtime
+vercel.json           הגדרות פריסה
+.env.example          שמות משתני הסביבה
+```
+
+## הקמה צעד אחר צעד
+
+### 1. Supabase
+1. ליצור פרויקט חדש ב-https://supabase.com.
+2. ב-**SQL Editor** להדביק את התוכן של `supabase/schema.sql` ולהריץ.
+3. ב-**Authentication → Providers → Email**: לכבות את **Allow new users to sign up** (חשוב! אחרת כל אחד יוכל להירשם ולקבל גישה).
+4. ב-**Authentication → Users → Add user**: ליצור משתמש (אימייל + סיסמה) לכל חברת צוות.
+5. ב-**Project Settings → API** להעתיק את **Project URL** ואת מפתח ה-**anon / publishable** (לא את ה-service_role!).
+
+### 2. Git
+```bash
+git init
+git add .
+git commit -m "EXCELIT"
+git remote add origin <כתובת הריפוזיטורי>
+git push -u origin main
+```
+
+### 3. Vercel
+1. **Add New → Project** ולייבא את הריפוזיטורי.
+2. הגדרות הפריסה נקראות מ-`vercel.json` (Build: `npm run build`, Output: `public`).
+3. ב-**Environment Variables** להוסיף:
+   - `SUPABASE_URL` = ה-Project URL
+   - `SUPABASE_ANON_KEY` = מפתח ה-anon
+4. **Deploy**.
+
+כל שינוי בקוד שנדחף ל-Git יגרום לפריסה מחדש אוטומטית.
+
+### בדיקה מקומית (לא חובה)
+```bash
+SUPABASE_URL=... SUPABASE_ANON_KEY=... npm run build
+npx serve public
+```
+
+## איך הנתונים נשמרים
+טבלה אחת, `public.docs`, עם עמודות `collection`, `id`, `data` (JSON). האוספים: `requests` (בדיקות ראשונות ושניות), `old`, `third`, `attendance`, `manual`, `months`/`mrows` (בדיקה לפי חודשים), `pages`/`prows` (עמודים מותאמים), `config` (רשימת בנות, כותרות). שינויים מסונכרנים בין המשתמשות בזמן אמת דרך Supabase Realtime.
+
+## אבטחה: מה חשוב לדעת
+- מפתח ה-anon נחשף בדפדפן **בכוונה**. ההגנה על הנתונים היא ה-RLS ב-`schema.sql` והתחברות חובה. ללא כיבוי הרשמה עצמית (שלב 1.3) ההגנה לא קיימת.
+- כל משתמשת מחוברת יכולה לקרוא ולכתוב את כל הטבלה. ההבחנה בין מנהלת לבודקת, ובחירת השם מהרשימה, מתבצעות בדפדפן בלבד.
+- סיסמת המנהלת (`TNG100`) כתובה בקוד ב-`src/index.html` (חפשו `TNG100`), ולכן צריך להחליף אותה לפני שימוש אמיתי. זו הגנה לממשק, לא אבטחה אמיתית.
+- לאבטחה מלאה לפי תפקיד יש להעביר את ההרשאות ל-Supabase (תפקיד `admin` ב-`app_metadata` ומדיניות RLS נפרדת לכל אוסף).
+- אין יומן שינויים (audit log) ואין גיבוי אוטומטי בתוכנית החינמית. מומלץ להפעיל גיבויים ב-Supabase.
+- מידע אישי: האפליקציה שומרת שמות ושעות נוכחות. יש לוודא התאמה למדיניות הפרטיות של הארגון.
+
+## מגבלות ידועות
+- הספריות נטענות מ-CDN חיצוניים (jsdelivr, cdnjs, Tailwind, Google Fonts) בגרסאות קבועות. בארגון שחוסם CDN אפשר להעתיק אותן לתיקיית הפרויקט.
+- תוכנית Supabase חינמית עוצרת פרויקט לא פעיל לאחר תקופה.
+- הנתונים שנוצרו בגרסה שרצה ב-claude.ai לא עוברים אוטומטית. אם צריך, אפשר לייצא אותם ולהזין לטבלה.

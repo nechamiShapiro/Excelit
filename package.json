@@ -1,0 +1,10 @@
+{
+  "name": "excelit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "אקסלית (EXCELIT) - ניהול ובקרת תיקים לצוות חשבות. פותח על ידי TNG",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
