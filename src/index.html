@@ -237,6 +237,10 @@ function Bars({title,data,color}){
 }
 
 const Logo=({s=40})=>html`<svg width=${s} height=${s} viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#0E7C7B"/><path d="M10 12h20M10 20h20M10 28h12M19 12v16" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none"/><path d="M25 27l3 3 6-7" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none"/></svg>`;
+const WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const isWork=d=>new Date(d+'T00:00:00').getDay()<=4;
+const fmtD=d=>d.split('-').reverse().join('/');
+const wdName=d=>'יום '+WD[new Date(d+'T00:00:00').getDay()];
 function NamePick({onPick,names,onOut}){
   const[u,setU]=useState('');
   return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
