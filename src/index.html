@@ -237,37 +237,17 @@ function Bars({title,data,color}){
 }
 
 const Logo=({s=40})=>html`<svg width=${s} height=${s} viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#0E7C7B"/><path d="M10 12h20M10 20h20M10 28h12M19 12v16" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none"/><path d="M25 27l3 3 6-7" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none"/></svg>`;
-function Login({onLogin,names}){
-  const[mode,setMode]=useState('בודקת');const[u,setU]=useState('');const[an,setAn]=useState('');const[pw,setPw]=useState('');const[err,setErr]=useState('');
-  const adm=()=>{if(!an.trim()||!pw)return;if(pw==='TNG100')onLogin(an.trim(),true);else setErr('הסיסמה שגויה')};
+function NamePick({onPick,names,onOut}){
+  const[u,setU]=useState('');
   return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
-   <div className="w-full max-w-sm">
-    <div className="text-center mb-6" style=${{color:'#fff'}}>
-     <div className="flex justify-center mb-3"><${Logo} s=${64}/></div>
-     <h1 className="text-4xl font-bold">אקסלית</h1>
-     <div style=${{letterSpacing:'.4em',opacity:.85,fontWeight:500}} dir="ltr">EXCELIT</div>
-     <p className="mt-2" style=${{opacity:.85}}>ניהול ובקרת תיקים לצוות חשבות</p></div>
+   <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-4xl font-bold">אקסלית</h1><div style=${{letterSpacing:'.4em',opacity:.85,fontWeight:500}} dir="ltr">EXCELIT</div></div>
     <div className="card" style=${{boxShadow:'0 12px 40px rgba(0,0,0,.35)'}}>
-     <div className="mb-4"><${Seg} label="סוג כניסה" opts=${['בודקת','מנהל']} val=${mode} onChange=${m=>{setMode(m);setErr('')}}/></div>
-     ${mode==='בודקת'&&html`<div><label className="block mb-1 text-sm" htmlFor="u">שם</label>
-     <select id="u" className="inp w-full mb-4" value=${u} onChange=${e=>setU(e.target.value)}>
-      <option value="">בחרי שם מהרשימה</option>${names.map(x=>html`<option key=${x}>${x}</option>`)}</select>
-     <button className="btn btn-p w-full" disabled=${!u} onClick=${()=>onLogin(u,false)}>כניסה למערכת</button></div>`}
-     ${mode==='מנהל'&&html`<div><label className="block mb-1 text-sm" htmlFor="an">שם</label>
-     <input id="an" className="inp w-full mb-3" value=${an} onChange=${e=>setAn(e.target.value)} placeholder="הזיני שם"/>
-     <label className="block mb-1 text-sm" htmlFor="ap">סיסמה</label>
-     <input id="ap" type="password" className="inp w-full mb-2" value=${pw} onChange=${e=>{setPw(e.target.value);setErr('')}} onKeyDown=${e=>e.key==='Enter'&&adm()}/>
-     <div role="alert" className="text-sm mb-2" style=${{color:'var(--bad)',minHeight:20}}>${err}</div>
-     <button className="btn btn-p w-full" disabled=${!an.trim()||!pw} onClick=${adm}>כניסה כמנהל</button></div>`}
-    </div></div>
-   <footer className="mt-8 text-sm" style=${{color:'rgba(255,255,255,.8)'}}>פותח על ידי TNG</footer></main>`;
+     <label className="block mb-1 text-sm" htmlFor="u">מי את? בחרי את שמך מהרשימה</label>
+     <select id="u" className="inp w-full mb-4" value=${u} onChange=${e=>setU(e.target.value)}><option value="">בחרי שם מהרשימה</option>${names.map(x=>html`<option key=${x}>${x}</option>`)}</select>
+     <button className="btn btn-p w-full mb-2" disabled=${!u} onClick=${()=>onPick(u)}>כניסה למערכת</button>
+     <button className="btn w-full" onClick=${onOut}>התנתקות</button></div>
+    <footer className="mt-8 text-sm text-center" style=${{color:'rgba(255,255,255,.8)'}}>פותח על ידי TNG</footer></div></main>`;
 }
-
-/* ---- נוכחות ---- */
-const WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
-const isWork=d=>new Date(d+'T00:00:00').getDay()<=4;
-const fmtD=d=>d.split('-').reverse().join('/');
-const wdName=d=>'יום '+WD[new Date(d+'T00:00:00').getDay()];
 function AttendanceDrawer({names,att,day,onClose,focusName}){
   const nowT=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
   const week=[6,5,4,3,2,1,0].map(i=>addDays(day,-i)).filter(isWork);
@@ -1011,10 +991,11 @@ function MonthsPage({me,isAdmin,names,months,mrows,olds,third}){
    <${MonthTab} key=${sub} mid=${sub} title=${t} me=${me} isAdmin=${isAdmin} names=${names} meta=${months.find(m=>m.id===sub)} rows=${mrows.filter(r=>r.mid===sub)} olds=${olds} third=${third}/></div>`;
 }
 
-function App(){
-  const[me,setMe]=useState(null);const[admin,setAdmin]=useState(false);const[page,setPage]=useState(1);const[attForce,setAttForce]=useState(false);
+function App({user}){
+  const admin=(user.app_metadata||{}).role==='admin';
+  const[me,setMe]=useState(()=>(user.user_metadata||{}).name||(admin?(user.email||'מנהל'):null));const[page,setPage]=useState(1);const[attForce,setAttForce]=useState(false);
   const{reqs,olds,man,att,third,pages,prows,months,mrows,names,status,canWrite}=useStore();const day=useToday();
-  if(!me)return html`<${Login} onLogin=${(n,a)=>{setMe(n);setAdmin(!!a);setPage(1)}} names=${names}/>`;
+  if(!me)return html`<${NamePick} names=${names} onOut=${()=>sb.auth.signOut()} onPick=${n=>{setMe(n);setPage(1);sb.auth.updateUser({data:{name:n}})}}/>`;
   const todays=reqs.filter(r=>r.date===day);
   const needAtt=!admin&&status==='live'&&isWork(day)&&!att.some(a=>a.name===me&&a.date===day&&a.tin);
   const tabs=[[1,'הבדיקות שלי'],[2,'בדיקות שניות'],[3,'בדיקת תיקים ישנים'],[5,'בדיקות שלישיות'],[6,'בדיקה לפי חודשים'],...pages.map(p=>['c:'+p.id,p.title]),...(admin?[[4,'לוח בקרה']]:[])];
@@ -1025,7 +1006,7 @@ function App(){
     <div className="max-w-6xl mx-auto px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
      <div className="flex items-center gap-2"><${Logo} s=${28}/><span className="font-bold text-lg">אקסלית</span><span dir="ltr" style=${{letterSpacing:'.2em',opacity:.75,fontSize:12}}>EXCELIT</span></div>
      <div className="flex items-center gap-3 text-sm"><span><span className="dot ml-1" style=${{background:st[0]}}></span>${st[1]}</span><span>שלום, ${me}${admin?' (מנהל)':''}</span>
-      <button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>{setMe(null);setAdmin(false)}}>${admin?'יציאה':'החלפת משתמשת'}</button></div></div>
+      <button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>sb.auth.signOut()}>התנתקות</button>${!admin&&html`<button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setMe(null)}>שם שגוי? החלפה</button>`}</div></div>
     <nav className="nav max-w-6xl mx-auto px-4 flex overflow-x-auto">${tabs.map(([k,l])=>html`<button key=${k} aria-current=${cur===k?'page':undefined} onClick=${()=>setPage(k)}>${l}</button>`)}</nav>
    </header>
    <main className=${'max-w-6xl mx-auto p-4'+(needAtt?' locked':'')} aria-disabled=${needAtt?'true':undefined} inert=${needAtt?'':undefined}>${!canWrite&&html`<div className="card mb-4" style=${{color:'var(--q)',background:'var(--qbg)'}}>יש לך הרשאת צפייה בלבד, ולכן אי אפשר להוסיף או לערוך. בקשי מבעלת המערכת הרשאת Contributor.</div>`}${status==='loading'?html`<div className="card">טוען נתונים…</div>`:status==='error'?html`<div className="card" style=${{color:'var(--bad)'}}>אין גישה למסד הנתונים. ודאי שאת מחוברת ל-Claude ושהמערכת שותפה איתך, ואז רענני את הדף.</div>`:cur===1?html`<${MyChecks} me=${me} reqs=${todays} names=${names} day=${day} man=${man} att=${att} admin=${admin}/>`:cur===2?html`<${Second} me=${me} reqs=${todays} names=${names} day=${day}/>`:cur===3?html`<${OldFiles} me=${me} olds=${olds} names=${names} isAdmin=${admin}/>`:cur===6?html`<${MonthsPage} me=${me} isAdmin=${admin} names=${names} months=${months} mrows=${mrows} olds=${olds} third=${third}/>`:cur===5?html`<${ThirdPage} me=${me} olds=${olds} third=${third} names=${names} isAdmin=${admin}/>`:typeof cur==='string'?html`<${CustomPage} page=${pages.find(p=>'c:'+p.id===cur)} rows=${prows.filter(r=>r.pid===cur.slice(2))} isAdmin=${admin} me=${me} names=${names}/>`:cur===4&&admin?html`<${Dashboard} reqs=${reqs} olds=${olds} names=${names} day=${day} man=${man} att=${att} third=${third} pages=${pages} prows=${prows} me=${me} mrows=${mrows} months=${months}/>`:null}</main>
@@ -1035,9 +1016,30 @@ function App(){
   </div>`;
 }
 function AuthGate(){
-  useEffect(()=>{_sessionResolve()},[]);
-  if(!sb)return html`<main className="min-h-screen flex items-center justify-center p-4"><div className="card max-w-md"><h1 className="font-bold text-xl mb-2">חסרה הגדרת Supabase</h1><p style=${{color:'var(--muted)'}}>יש להגדיר את משתני הסביבה SUPABASE_URL ו-SUPABASE_ANON_KEY בפרויקט ב-Vercel ולבצע פריסה מחדש (ראו README).</p></div></main>`;
-  return html`<${App}/>`;
+  const[st,setSt]=useState('loading');const[user,setUser]=useState(null);const[email,setEmail]=useState('');const[pw,setPw]=useState('');const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
+  useEffect(()=>{
+    if(!sb){setSt('noconfig');return}
+    const apply=session=>{if(session){setUser(session.user);_sessionResolve();setSt('in')}else{setUser(null);setSt('out')}};
+    sb.auth.getSession().then(({data})=>apply(data.session));
+    const{data:l}=sb.auth.onAuthStateChange((ev,session)=>{if(ev==='USER_UPDATED'&&session){setUser(session.user);return}apply(session)});
+    return()=>l.subscription.unsubscribe()},[]);
+  const login=async()=>{if(!email.trim()||!pw||busy)return;setBusy(true);setErr('');
+    const{error}=await sb.auth.signInWithPassword({email:email.trim(),password:pw});
+    if(error)setErr('אימייל או סיסמה שגויים');setBusy(false)};
+  const google=async()=>{setErr('');const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});if(error)setErr('ההתחברות עם גוגל נכשלה')};
+  if(st==='loading')return html`<main className="min-h-screen flex items-center justify-center" style=${{color:'var(--muted)'}}>טוען…</main>`;
+  if(st==='noconfig')return html`<main className="min-h-screen flex items-center justify-center p-4"><div className="card max-w-md"><h1 className="font-bold text-xl mb-2">חסרה הגדרת Supabase</h1><p style=${{color:'var(--muted)'}}>יש להגדיר את משתני הסביבה SUPABASE_URL ו-SUPABASE_ANON_KEY בפרויקט ב-Vercel ולבצע פריסה מחדש (ראו README).</p></div></main>`;
+  if(st==='out')return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
+    <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-4xl font-bold">אקסלית</h1><div style=${{letterSpacing:'.4em',opacity:.85,fontWeight:500}} dir="ltr">EXCELIT</div><p className="mt-2" style=${{opacity:.85}}>ניהול ובקרת תיקים לצוות חשבות</p></div>
+     <div className="card" style=${{boxShadow:'0 12px 40px rgba(0,0,0,.35)'}}>
+      <button className="btn w-full mb-3" onClick=${google}>התחברות עם Google</button>
+      <div className="text-center text-sm mb-3" style=${{color:'var(--muted)'}}>או</div>
+      <label className="block mb-1 text-sm" htmlFor="em">אימייל</label><input id="em" type="email" autoComplete="username" className="inp w-full mb-3" value=${email} onChange=${e=>setEmail(e.target.value)} dir="ltr"/>
+      <label className="block mb-1 text-sm" htmlFor="pw">סיסמה</label><input id="pw" type="password" autoComplete="current-password" className="inp w-full mb-2" value=${pw} onChange=${e=>{setPw(e.target.value);setErr('')}} onKeyDown=${e=>e.key==='Enter'&&login()} dir="ltr"/>
+      <div role="alert" className="text-sm mb-2" style=${{color:'var(--bad)',minHeight:20}}>${err}</div>
+      <button className="btn btn-p w-full" disabled=${!email.trim()||!pw||busy} onClick=${login}>התחברות</button></div>
+     <footer className="mt-8 text-sm text-center" style=${{color:'rgba(255,255,255,.8)'}}>פותח על ידי TNG</footer></div></main>`;
+  return html`<${App} key=${user.id} user=${user}/>`;
 }
 ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(AuthGate));
 </script>

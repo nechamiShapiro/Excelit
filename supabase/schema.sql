@@ -12,18 +12,28 @@ create table if not exists public.docs (
 
 create index if not exists docs_collection_idx on public.docs (collection);
 
--- הרשאות: הגישה פתוחה למי שמחזיק בכתובת האתר (ללא התחברות עם אימייל). הבחירה בשם/מנהל נעשית באפליקציה.
+-- הרשאות: רק משתמשים מחוברים. כתיבה לאוספים config/pages/months (ייבוא, שמות, עמודים) - רק למנהל
+-- (app_metadata.role = 'admin').
 alter table public.docs enable row level security;
+revoke all on public.docs from anon;
 
 drop policy if exists "docs_select" on public.docs;
 drop policy if exists "docs_insert" on public.docs;
 drop policy if exists "docs_update" on public.docs;
 drop policy if exists "docs_delete" on public.docs;
 
-create policy "docs_select" on public.docs for select to anon, authenticated using (true);
-create policy "docs_insert" on public.docs for insert to anon, authenticated with check (true);
-create policy "docs_update" on public.docs for update to anon, authenticated using (true) with check (true);
-create policy "docs_delete" on public.docs for delete to anon, authenticated using (true);
+create or replace function public.is_admin() returns boolean language sql stable as $$
+  select coalesce((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin', false)
+$$;
+
+create policy "docs_select" on public.docs for select to authenticated using (true);
+create policy "docs_insert" on public.docs for insert to authenticated
+  with check (collection not in ('config','pages','months') or public.is_admin());
+create policy "docs_update" on public.docs for update to authenticated
+  using (collection not in ('config','pages','months') or public.is_admin())
+  with check (collection not in ('config','pages','months') or public.is_admin());
+create policy "docs_delete" on public.docs for delete to authenticated
+  using (collection not in ('config','pages','months') or public.is_admin());
 
 -- עדכון חלקי (merge) של מסמך קיים, כמו update ב-Firestore.
 -- מחזיר true אם המסמך קיים ועודכן, אחרת false.
