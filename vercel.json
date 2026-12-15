@@ -2,6 +2,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "cleanUrls": true,
+  "rewrites": [
+    { "source": "/sb/:path*", "destination": "https://jtlemnwrgjbtzevwsxmc.supabase.co/:path*" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -10,6 +13,7 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "X-Frame-Options", "value": "DENY" }
       ]
-    }
+    },
+    { "source": "/sb/(.*)", "headers": [ { "key": "Cache-Control", "value": "no-store" } ] }
   ]
 }

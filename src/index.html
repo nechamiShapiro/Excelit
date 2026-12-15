@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <title>אקסלית (EXCELIT) – ניהול ובקרת תיקים</title>
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/prop-types@15.8.1/prop-types.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-is@16.13.1/umd/react-is.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/recharts@2.12.7/umd/Recharts.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/tw.css">
+<script src="/vendor/react.js"></script>
+<script src="/vendor/react-dom.js"></script>
+<script src="/vendor/prop-types.js"></script>
+<script src="/vendor/react-is.js"></script>
+<script src="/vendor/recharts.js"></script>
+<script src="/vendor/htm.js"></script>
+<script src="/vendor/supabase.js"></script>
 <script src="/config.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="/vendor/xlsx.js"></script>
 <style>
 :root{--bg:#EDF1F5;--card:#fff;--ink:#14233A;--muted:#5B6B7F;--line:#D5DDE6;--brand:#14233A;--brandtxt:#fff;--c1:#15803D;--c2:#C2410C;--c3:#1D4ED8;--c4:#7C3AED;--c5:#0E7490;--c6:#BE185D;--c7:#A16207;--lbl:#fff;--ok:#166534;--okbg:#DCFCE7;--bad:#991B1B;--badbg:#FEE2E2;--q:#854D0E;--qbg:#FEF3C7;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -71,7 +71,8 @@ function useToday(){const[d,setD]=useState(today());useEffect(()=>{const id=setI
    כל הנתונים נשמרים בטבלה אחת: public.docs (collection, id, data jsonb).
    ===================================================================== */
 const CFG=window.APP_CONFIG||{};
-const sb=(window.supabase&&CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY)?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}}):null;
+const SB_URL=(CFG.SUPABASE_URL||'').startsWith('/')?location.origin+CFG.SUPABASE_URL:CFG.SUPABASE_URL;
+const sb=(window.supabase&&SB_URL&&CFG.SUPABASE_ANON_KEY)?window.supabase.createClient(SB_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}}):null;
 let _sessionResolve;const sessionReady=new Promise(r=>{_sessionResolve=r});
 function makeSupabaseDb(){
   const cache=new Map(),listeners=new Map(),loaded=new Set(),loading=new Map();
@@ -79,21 +80,30 @@ function makeSupabaseDb(){
   const snapOf=c=>({docs:[...bucket(c).entries()].map(([id,data])=>({id,data:()=>data}))});
   const notify=c=>{(listeners.get(c)||new Set()).forEach(fn=>{try{fn()}catch(e){console.error(e)}})};
   const apply=(c,id,data)=>{if(data===null)bucket(c).delete(id);else bucket(c).set(id,data);notify(c)};
-  let channel=null;
-  const ensureChannel=()=>{if(channel)return;
-    channel=sb.channel('docs-sync').on('postgres_changes',{event:'*',schema:'public',table:'docs'},p=>{
-      if(p.eventType==='DELETE'){const o=p.old||{};if(o.collection&&o.id!==undefined)apply(o.collection,o.id,null)}
-      else{const n=p.new||{};if(n.collection)apply(n.collection,n.id,n.data||{})}}).subscribe()};
+  /* סנכרון: בלי WebSocket (חוסמים אותו ברשתות מסוננות). בדיקת שינויים כל 5 שניות + טעינה מלאה כל דקה (לזיהוי מחיקות). */
+  let since=null;
+  const ensureChannel=()=>{};
+  const poll=async()=>{
+    if(since===null||!loaded.size||document.hidden)return;
+    const{data,error}=await sb.from('docs').select('collection,id,data,updated_at').gte('updated_at',since).order('updated_at',{ascending:true}).limit(1000);
+    if(error||!data||!data.length)return;
+    const touched=new Set();let mx=since;
+    data.forEach(r=>{if(r.updated_at>mx)mx=r.updated_at;if(loaded.has(r.collection)){bucket(r.collection).set(r.id,r.data);touched.add(r.collection)}});
+    since=new Date(new Date(mx).getTime()-5000).toISOString();
+    touched.forEach(notify)};
+  setInterval(()=>{poll().catch(()=>{})},5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){poll().catch(()=>{});loaded.forEach(c=>ensureLoaded(c).catch(()=>{}))}});
   const load=async c=>{
     const all=new Map();let from=0;
     for(;;){const{data,error}=await sb.from('docs').select('id,data').eq('collection',c).order('id').range(from,from+999);if(error)throw error;data.forEach(r=>all.set(r.id,r.data));if(data.length<1000)break;from+=1000}
-    cache.set(c,all);loaded.add(c);notify(c)};
+    cache.set(c,all);loaded.add(c);notify(c);
+    if(since===null){const{data:m}=await sb.from('docs').select('updated_at').order('updated_at',{ascending:false}).limit(1);if(since===null&&m&&m[0])since=new Date(new Date(m[0].updated_at).getTime()-5000).toISOString()}};
   const ensureLoaded=c=>{if(!loading.has(c))loading.set(c,load(c).finally(()=>loading.delete(c)));return loading.get(c)};
   const subscribeColl=(c,notifier,errFn)=>{
     ensureChannel();if(!listeners.has(c))listeners.set(c,new Set());listeners.get(c).add(notifier);
     if(loaded.has(c))notifier();else ensureLoaded(c).catch(e=>errFn&&errFn(e));
     return()=>listeners.get(c).delete(notifier)};
-  setInterval(()=>{loaded.forEach(c=>ensureLoaded(c).catch(()=>{}))},120000);
+  setInterval(()=>{loaded.forEach(c=>ensureLoaded(c).catch(()=>{}))},60000);
   const docRef=(c,id)=>({
     set:async data=>{const{error}=await sb.from('docs').upsert({collection:c,id,data,updated_at:new Date().toISOString()},{onConflict:'collection,id'});if(error)throw error;apply(c,id,data)},
     update:async patch=>{const{data,error}=await sb.rpc('doc_merge',{p_collection:c,p_id:id,p_patch:patch});if(error)throw error;if(!data)throw new Error('document does not exist');apply(c,id,{...(bucket(c).get(id)||{}),...patch})},
