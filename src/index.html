@@ -564,7 +564,7 @@ function UsersDrawer({names,onClose}){
 }
 
 function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,months}){
-  const[view,setView]=useState('tables');
+  const[view,setView]=useState('graphs');
   const[attOpen,setAttOpen]=useState(false);const[impOpen,setImpOpen]=useState(false);
   const[from,setFrom]=useState('');const[to,setTo]=useState('');const[drawer,setDrawer]=useState(false);const[xm,setXm]=useState('');
   const inR=d=>!!d&&(!from||d>=from)&&(!to||d<=to);
@@ -616,6 +616,17 @@ function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,month
   const expSum=async()=>setXm(await saveXlsx([{name:'סיכום מצטבר',rows:[...sum.map(x=>sumRow(x.name,x)),sumRow('סה״כ',all)]},{name:'לפי תאריכים',rows:daily}],'סיכום-בנות-'+(from||'הכל')+'_'+(to||'')+'.xlsx'));
   const tbl=fr.slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
   const expAll=async()=>setXm(await saveXlsx([{name:'תיקים',rows:tbl.map((r,i)=>({'#':i+1,'מספר בקשה':r.num,'בודקת ראשונה':r.first,'בודקת שנייה':r.second||'','תקין / לא תקין':r.status,'יעד':r.dest||'','הערה':r.note||'','תאריך':r.date}))}],'בקרת-תיקים-'+(from||'הכל')+'_'+(to||'')+'.xlsx'));
+  const tot=k=>data.reduce((a,x)=>a+(+x[k]||0),0);
+  const oldC=fo.filter(r=>names.includes(r.checkedBy)).length,monC=mrows.filter(r=>r.checked&&names.includes(r.checkedBy)&&inAny(r.checkDate)).length;
+  const prog=(d,t)=>t?'נבדקו '+d+' מתוך '+t+' ('+Math.round(d/t*100)+'%)':'';
+  const t3done=tAll.filter(r=>r.st3&&r.st3!=='לא נבדק').length;
+  const tiles=[{k:'var(--c1)',l:'בדיקות ראשונות',v:tot('first')},{k:'var(--c2)',l:'בדיקות שניות',v:tot('second')},
+   {k:'var(--c3)',l:'תיקים ישנים',v:oldC,sub:prog(olds.filter(r=>r.checked).length,olds.length)},
+   {k:'var(--c3)',l:'בדיקה לפי חודשים',v:monC,sub:prog(mrows.filter(r=>r.checked).length,mrows.length)},
+   {k:'var(--c7)',l:'בדיקות שלישיות',v:tot('t3'),sub:prog(t3done,tAll.length)},
+   {k:'var(--c4)',l:'מעבירה ישר',v:tot('direct')},{k:'var(--c5)',l:'דרגה 12',v:tot('g12')},{k:'var(--c6)',l:'בקשות לשינוי',v:tot('change')},
+   ...cpages.map(p=>({k:p.color,l:p.title,v:tot('p_'+p.id)}))];
+  const grand=data.reduce((a,x)=>a+x.total,0);
   const quick=[['היום',()=>{setFrom(day);setTo(day)}],['אתמול',()=>{const y=addDays(day,-1);setFrom(y);setTo(y)}],['7 ימים אחרונים',()=>{setFrom(addDays(day,-6));setTo(day)}],['הכל',()=>{setFrom('');setTo('')}]];
   return html`<div className="space-y-4">
    <section className="card"><div className="flex flex-wrap items-end gap-3">
@@ -624,7 +635,9 @@ function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,month
      ${quick.map(([l,f])=>html`<button key=${l} className="btn" onClick=${f}>${l}</button>`)}
      <div className="flex-1"></div><button className="btn inline-flex items-center gap-2" onClick=${()=>setAttOpen(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>נוכחות</button><button className="btn" onClick=${()=>setImpOpen(true)}>ייבוא מאקסל</button><button className="btn btn-p" onClick=${()=>setDrawer(true)}>ניהול משתמשים</button></div>
     <div className="text-sm mt-2" style=${{color:'var(--muted)'}}>מוצג: ${range}. בחירת תאריך אחד (אותו תאריך בשני השדות) מציגה יום בודד. ${xm}</div></section>
-   <div role="tablist" aria-label="תצוגה" className="flex gap-2">${[['tables','סיכום וטבלאות'],['graphs','גרפים']].map(([k,l])=>html`<button key=${k} role="tab" aria-selected=${view===k} className="btn" onClick=${()=>setView(k)} style=${{background:view===k?'var(--brand)':'var(--card)',color:view===k?'var(--brandtxt)':'var(--ink)',fontWeight:view===k?700:500}}>${l}</button>`)}</div>
+    <section className="card" aria-label="סיכום התקדמות"><div className="flex flex-wrap items-baseline justify-between gap-2 mb-3"><h2 className="font-bold text-lg">סיכום התקדמות: ${range}</h2><div style=${{color:'var(--muted)'}}>סה״כ תיקים שנעשו: <b style=${{color:'var(--ink)',fontSize:22}}>${grand}</b></div></div>
+     <div className="grid gap-3" style=${{gridTemplateColumns:'repeat(auto-fill,minmax(150px,1fr))'}}>${tiles.map((t,i)=>html`<div key=${i} style=${{border:'1px solid var(--line)',borderTop:'4px solid '+t.k,borderRadius:8,padding:'10px 12px',background:'var(--card)'}}><div className="text-sm" style=${{color:'var(--muted)'}}>${t.l}</div><div style=${{fontSize:28,fontWeight:800,lineHeight:1.2}}>${t.v}</div>${t.sub&&html`<div className="text-xs" style=${{color:'var(--muted)'}}>${t.sub}</div>`}</div>`)}</div></section>
+   <div role="tablist" aria-label="תצוגה" className="flex gap-2">${[['graphs','גרפים'],['tables','סיכום וטבלאות']].map(([k,l])=>html`<button key=${k} role="tab" aria-selected=${view===k} className="btn" onClick=${()=>setView(k)} style=${{background:view===k?'var(--brand)':'var(--card)',color:view===k?'var(--brandtxt)':'var(--ink)',fontWeight:view===k?700:500}}>${l}</button>`)}</div>
    ${view==='graphs'&&html`<div className="space-y-4">
    <section className="card"><h2 className="font-bold mb-2">עבודה לפי בת: ${range}</h2>
     ${!data.length&&html`<div style=${{color:'var(--muted)',height:200}} className="flex items-center justify-center">אין תיקים בטווח שנבחר</div>`}
