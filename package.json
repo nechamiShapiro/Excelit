@@ -2,7 +2,7 @@
   "name": "excelit",
   "version": "1.0.0",
   "private": true,
-  "description": "Excel it - ניהול ובקרת תיקים לצוות חשבות. פותח על ידי TNG",
+  "description": "ExcelIt - ניהול ובקרת תיקים לצוות חשבות. פותח על ידי TNG",
   "scripts": {
     "build": "node scripts/build.mjs"
   },
