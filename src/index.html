@@ -294,22 +294,22 @@ function AccountsPage({names,meId}){
   const load=async()=>{const r=await callFn({action:'list'});if(r.error)setMsg({bad:1,t:r.error});else setUsers(r.data.users.sort((a,b)=>(a.name||'~').localeCompare(b.name||'~','he')))};
   useEffect(()=>{load()},[]);
   const run=async(body,ok)=>{setBusy(true);setMsg(null);const r=await callFn(body);setBusy(false);if(r.error){setMsg({bad:1,t:r.error});return false}setMsg({t:ok});await load();return true};
-  const add=async()=>{if(await run({action:'create',email:ne,password:np,name:nn,role:nr},'החשבון נוצר. בכניסה הראשונה היא תתבקש לבחור סיסמה אישית'+(nn?'':' ושם'))){setNe('');setNp('');setNn('');setNr('user')}};
+  const add=async()=>{if(await run({action:'create',email:ne,password:np,name:nn,role:nr},'החשבון נוצר. בכניסה הראשונה היא תתבקש לבחור סיסמה אישית')){setNe('');setNp('');setNn('');setNr('user')}};
   const free=u=>names.filter(n=>!users.some(x=>x.id!==u.id&&x.name===n));
   return html`<div className="space-y-4">
    <div className="card"><h2 className="font-bold text-lg mb-3">הוספת חשבון</h2>
     <div className="grid gap-2" style=${{gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))'}}>
-     <input className="inp" placeholder="אימייל (לא חובה אם נבחר שם)" value=${ne} onChange=${e=>setNe(e.target.value)} dir="ltr"/>
+     <input className="inp" placeholder="אימייל ליצירת קשר (לא חובה)" value=${ne} onChange=${e=>setNe(e.target.value)} dir="ltr"/>
      <input className="inp" placeholder="סיסמה זמנית (ברירת מחדל 123456)" value=${np} onChange=${e=>setNp(e.target.value)} dir="ltr"/>
-     <select className="inp" value=${nn} onChange=${e=>setNn(e.target.value)}><option value="">שם: תבחר בעצמה</option>${names.filter(n=>!(users||[]).some(x=>x.name===n)).map(n=>html`<option key=${n}>${n}</option>`)}</select>
+     <select className="inp" value=${nn} onChange=${e=>setNn(e.target.value)}><option value="">בחירת שם (חובה)</option>${names.filter(n=>!(users||[]).some(x=>x.name===n)).map(n=>html`<option key=${n}>${n}</option>`)}</select>
      <select className="inp" value=${nr} onChange=${e=>setNr(e.target.value)}><option value="user">בודקת</option><option value="admin">מנהלת</option></select>
-     <button className="btn btn-p" disabled=${busy||(!ne.trim()&&!nn)||(np&&np.length<6)} onClick=${add}>הוספה</button></div></div>
+     <button className="btn btn-p" disabled=${busy||!nn||(np&&np.length<6)} onClick=${add}>הוספה</button></div></div>
    <div role="status" className="text-sm" style=${{color:msg&&msg.bad?'var(--bad)':'var(--ok)',minHeight:20}}>${msg?msg.t:''}</div>
    <div className="card" style=${{overflowX:'auto'}}><h2 className="font-bold text-lg mb-3">חשבונות ${users?'('+users.length+')':''}</h2>
     ${!users?html`<div style=${{color:'var(--muted)'}}>טוען…</div>`:html`<table className="w-full text-sm"><thead><tr style=${{textAlign:'right',color:'var(--muted)'}}><th className="p-2">שם</th><th className="p-2">אימייל</th><th className="p-2">תפקיד</th><th className="p-2">סטטוס</th><th className="p-2">כניסה אחרונה</th><th className="p-2">פעולות</th></tr></thead><tbody>
      ${users.map(u=>{const e=ed&&ed.id===u.id?ed:null;return html`<tr key=${u.id} style=${{borderTop:'1px solid var(--line, #e5e7eb)',verticalAlign:'top'}}>
       <td className="p-2">${e?html`<select className="inp" value=${e.name} onChange=${x=>setEd({...e,name:x.target.value})}><option value="">(ללא)</option>${free(u).concat(u.name&&!free(u).includes(u.name)?[u.name]:[]).map(n=>html`<option key=${n}>${n}</option>`)}</select>`:(u.name||html`<span style=${{color:'var(--muted)'}}>טרם נבחר</span>`)}</td>
-      <td className="p-2" dir="ltr" style=${{textAlign:'right'}}>${u.email.endsWith('@excelit.local')?'כניסה לפי שם':u.email}</td>
+      <td className="p-2" dir="ltr" style=${{textAlign:'right'}}>${u.contact_email||'כניסה לפי שם'}</td>
       <td className="p-2">${e&&u.id!==meId?html`<select className="inp" value=${e.role} onChange=${x=>setEd({...e,role:x.target.value})}><option value="user">בודקת</option><option value="admin">מנהלת</option></select>`:(u.role==='admin'?'מנהלת':'בודקת')}</td>
       <td className="p-2">${u.disabled?'מושבת':u.must_setup?'ממתין להגדרה ראשונה':'פעיל'}</td>
       <td className="p-2">${u.last_sign_in_at?new Date(u.last_sign_in_at).toLocaleString('he-IL'):'—'}</td>
@@ -1100,10 +1100,10 @@ class ErrBoundary extends React.Component{
       React.createElement('button',{onClick:()=>location.reload(),style:{padding:'6px 14px',marginTop:8}},'רענון'))}
 }
 function AuthGate(){
-  const[st,setSt]=useState('loading');const[user,setUser]=useState(null);const[mode,setMode]=useState('name');const[team,setTeam]=useState(null);const[who,setWho]=useState('');const[email,setEmail]=useState('');const[pw,setPw]=useState('');const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
+  const[st,setSt]=useState('loading');const[user,setUser]=useState(null);const[mode,setMode]=useState('name');const showEmail=location.hash==='#email';const[team,setTeam]=useState(null);const[who,setWho]=useState('');const[email,setEmail]=useState('');const[pw,setPw]=useState('');const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
   useEffect(()=>{
     if(!sb){setSt('noconfig');return}
-    sb.from('docs').select('data').eq('collection','config').eq('id','team').maybeSingle().then(({data})=>{const n=data&&data.data&&data.data.names;setTeam(Array.isArray(n)?[...n].sort((a,b)=>a.localeCompare(b,'he')):[])},()=>setTeam([]));
+    sb.from('docs').select('id,data').eq('collection','config').in('id',['team','login']).then(({data})=>{const n=[];(data||[]).forEach(r=>{const a=r.id==='team'?r.data&&r.data.names:r.data&&r.data.extra;if(Array.isArray(a))n.push(...a)});setTeam([...new Set(n)].sort((a,b)=>a.localeCompare(b,'he')))},()=>setTeam([]));
     const apply=session=>{if(session){setUser(session.user);_sessionResolve();setSt('in')}else{setUser(null);setSt('out')}};
     sb.auth.getSession().then(({data})=>apply(data.session));
     const{data:l}=sb.auth.onAuthStateChange((ev,session)=>{if(ev==='USER_UPDATED'&&session){setUser(session.user);return}apply(session)});
@@ -1117,7 +1117,7 @@ function AuthGate(){
   if(st==='out')return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
     <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-4xl font-bold">אקסלית</h1><div style=${{letterSpacing:'.4em',opacity:.85,fontWeight:500}} dir="ltr">EXCELIT</div><p className="mt-2" style=${{opacity:.85}}>ניהול ובקרת תיקים לצוות חשבות</p></div>
      <div className="card" style=${{boxShadow:'0 12px 40px rgba(0,0,0,.35)'}}>
-      <div className="mb-3"><${Seg} label="סוג כניסה" opts=${['שם','אימייל']} val=${mode==='name'?'שם':'אימייל'} onChange=${m=>{setMode(m==='שם'?'name':'email');setErr('')}}/></div>
+      ${showEmail&&html`<div className="mb-3"><${Seg} label="סוג כניסה" opts=${['שם','אימייל']} val=${mode==='name'?'שם':'אימייל'} onChange=${m=>{setMode(m==='שם'?'name':'email');setErr('')}}/></div>`}
       ${mode==='name'?html`<label className="block mb-1 text-sm" htmlFor="who">השם שלי</label>
        <select id="who" className="inp w-full mb-3" value=${who} onChange=${e=>{setWho(e.target.value);setErr('')}}><option value="">${team===null?'טוען…':'בחרי את שמך מהרשימה'}</option>${(team||[]).map(x=>html`<option key=${x}>${x}</option>`)}</select>`
       :html`<label className="block mb-1 text-sm" htmlFor="em">אימייל</label><input id="em" type="email" autoComplete="username" className="inp w-full mb-3" value=${email} onChange=${e=>setEmail(e.target.value)} dir="ltr"/>`}
