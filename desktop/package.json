@@ -1,8 +1,8 @@
 {
   "name": "excelit-desktop",
-  "productName": "Excel it",
+  "productName": "ExcelIt",
   "version": "1.0.0",
-  "description": "Excel it - תוכנה למחשב. הנתונים נשמרים בענן ומשותפים לכל הצוות. פותח על ידי TNG",
+  "description": "ExcelIt (אקסלית) - תוכנה למחשב. פותח על ידי TNG",
   "main": "main.js",
   "author": "TNG",
   "private": true,
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "co.tng.excelit",
-    "productName": "Excel it",
+    "productName": "ExcelIt",
     "artifactName": "Excelit-${version}.${ext}",
     "directories": {
       "output": "dist",
@@ -34,7 +34,7 @@
       "icon": "build/icon.png"
     },
     "portable": {
-      "artifactName": "Excel-it.exe"
+      "artifactName": "ExcelIt.exe"
     }
   }
 }
