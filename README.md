@@ -72,3 +72,8 @@ npx serve public
 
 ## רשתות מסוננות (משרדי ממשלה)
 האתר לא טוען שום דבר מכתובות חיצוניות: הספריות והגופנים נבנים לתוך האתר (scripts/build.mjs), והקריאות למסד הנתונים עוברות דרך הכתובת של האתר עצמו (`/sb/...` ב-vercel.json, rewrite ל-Supabase). אין WebSocket: הסנכרון הוא בדיקת שינויים כל 5 שניות. אם משנים פרויקט Supabase יש לעדכן את הכתובת ב-vercel.json.
+
+
+## תוכנה למחשב (EXE)
+תיקיית `desktop/` עוטפת את האתר בתוכנת Windows (Electron, קובץ נייד יחיד `Excelit.exe`, בלי התקנה). הממשק יושב בתוך התוכנה והנתונים ב-Supabase, כך שכל המשתמשות עובדות על אותו מסד.
+הבנייה רצה ב-GitHub Actions (`.github/workflows/build-exe.yml`): לשונית Actions, הרצה אחרונה, Artifacts, `Excelit-exe`.

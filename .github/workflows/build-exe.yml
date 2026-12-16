@@ -1,0 +1,30 @@
+name: Build Windows EXE
+on:
+  workflow_dispatch:
+  push:
+    branches: [offline-bundle]
+    paths: ['desktop/**', 'src/**', 'scripts/**', 'package.json', '.github/workflows/build-exe.yml']
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      # מפתח publishable (ציבורי בכוונה). לא מפתח סודי.
+      SUPABASE_ANON_KEY: sb_publishable_tHzWocBI0C8lKwi2p3fQEw_QbpFvGvV
+      SUPABASE_URL: https://jtlemnwrgjbtzevwsxmc.supabase.co
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+      - run: npm run build
+      - run: npm install
+        working-directory: desktop
+      - run: node prepare.mjs
+        working-directory: desktop
+      - run: npx electron-builder --win portable --publish never
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Excelit-exe
+          path: desktop/dist/Excelit.exe
+          retention-days: 90
