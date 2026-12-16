@@ -1,4 +1,4 @@
-# אקסלית (EXCELIT)
+# Excel it
 
 ניהול ובקרת תיקים לצוות חשבות. פותח על ידי TNG.
 
@@ -25,7 +25,7 @@ vercel.json           הגדרות פריסה
 ```bash
 git init
 git add .
-git commit -m "EXCELIT"
+git commit -m "Excel it"
 git remote add origin <כתובת הריפוזיטורי>
 git push -u origin main
 ```

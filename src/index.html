@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<title>אקסלית (EXCELIT) – ניהול ובקרת תיקים</title>
+<title>Excel it – ניהול ובקרת תיקים</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
@@ -109,8 +109,8 @@ function makeSupabaseDb(){
 }
 
 function makeStore(){
-  let reqs=[],olds=[],man=[],att=[],third=[],thirdCfg={},thirdMeta=null,oldMeta=null,pages=[],prows=[],months=[],mrows=[],names=DEFAULT_NAMES,status='loading',canWrite=true,db=null,snap;const subs=new Set();
-  const emit=()=>{snap={reqs,olds,man,att,third,thirdCfg,thirdMeta,oldMeta,pages,prows,months,mrows,names:[...names].sort((a,b)=>a.localeCompare(b,'he')),status,canWrite};subs.forEach(f=>f())};emit();
+  let pres=[],reqs=[],olds=[],man=[],att=[],third=[],thirdCfg={},thirdMeta=null,oldMeta=null,pages=[],prows=[],months=[],mrows=[],names=DEFAULT_NAMES,status='loading',canWrite=true,db=null,snap;const subs=new Set();
+  const emit=()=>{snap={pres,reqs,olds,man,att,third,thirdCfg,thirdMeta,oldMeta,pages,prows,months,mrows,names:[...names].sort((a,b)=>a.localeCompare(b,'he')),status,canWrite};subs.forEach(f=>f())};emit();
   const api={subscribe(f){subs.add(f);return()=>subs.delete(f)},get:()=>snap};
   const toList=sn=>sn.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(x.ts||0)-(y.ts||0));
   (async()=>{
@@ -131,6 +131,7 @@ function makeStore(){
       db.collection('attendance').onSnapshot(sn=>{att=sn.docs.map(d=>({id:d.id,...d.data()}));emit()},()=>{});
       db.collection('manual').onSnapshot(sn=>{man=sn.docs.map(d=>({id:d.id,...d.data()}));emit()},()=>{});
       db.collection(OLD).onSnapshot(sn=>{olds=toList(sn);emit()},()=>{});
+      db.collection('presence').onSnapshot(sn=>{pres=sn.docs.map(d=>({id:d.id,...d.data()}));emit()},()=>{});
       db.collection(COL).onSnapshot(sn=>{clearTimeout(timer);reqs=toList(sn);status='live';emit()},()=>{clearTimeout(timer);status='error';emit()});
     }catch(e){clearTimeout(timer);status='error';emit()}
   })();
@@ -183,6 +184,7 @@ function makeStore(){
       ok?added++:failed++;onProg&&onProg(added+failed)}};
     await Promise.all([worker(),worker(),worker(),worker()]);
     return{added,failed}};
+  api.heartbeat=async(id,name)=>{try{await db.collection('presence').doc(id).set({name,ts:Date.now()})}catch(e){}};
   api.saveNames=async list=>{try{await db.doc('config/team').set({names:list});return{ok:true}}catch(e){return{ok:false}}};
   return api;
 }
@@ -236,7 +238,18 @@ function Bars({title,data,color}){
    </${R.BarChart}></${R.ResponsiveContainer}></div>`}</div>`;
 }
 
-const Logo=({s=40})=>html`<svg width=${s} height=${s} viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#0E7C7B"/><path d="M10 12h20M10 20h20M10 28h12M19 12v16" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none"/><path d="M25 27l3 3 6-7" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none"/></svg>`;
+const Logo=({s=40})=>html`<svg width=${s} height=${s} viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="exg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14B8A6"/><stop offset="1" stop-color="#0F4C81"/></linearGradient></defs><rect width="40" height="40" rx="10" fill="url(#exg)"/><path d="M12.5 10v20M12.5 10h15M12.5 20h11M12.5 30h15" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="30.5" cy="29.5" r="7.5" fill="#FBBF24"/><path d="M27 29.5l2.6 2.6 4.6-5.2" stroke="#14233A" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+const Brand=({s=22})=>html`<span dir="ltr" style=${{fontWeight:800,fontSize:s,letterSpacing:'-.01em',whiteSpace:'nowrap'}}>Excel<span style=${{color:'#5EEAD4'}}> it</span></span>`;
+const userColor=(name,list)=>{let i=list.indexOf(name);if(i<0){let h=0;for(const c of String(name))h=(h*31+c.codePointAt(0))>>>0;i=h%97}return 'hsl('+Math.round((i*137.508)%360)+' 62% '+(i%2?'38%':'44%')+')'};
+const initials=n=>{const w=String(n).replace(/[()]/g,' ').trim().split(/\s+/).filter(Boolean);return (w[0]?w[0][0]:'')+(w[1]?w[1][0]:'')};
+function OnlineBar({pres,names,meName}){
+  const[tick,setTick]=useState(0);useEffect(()=>{const t=setInterval(()=>setTick(x=>x+1),15000);return()=>clearInterval(t)},[]);
+  const now=Date.now();const seen=new Set();const on=pres.filter(p=>p.name&&now-(p.ts||0)<75000&&!seen.has(p.name)&&seen.add(p.name)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
+  if(!on.length)return null;const MAX=14;
+  return html`<div className="max-w-6xl mx-auto px-4 pb-2 flex items-center gap-1 flex-wrap" aria-label="מחוברות עכשיו"><span className="text-xs ml-2" style=${{opacity:.8}}>מחוברות עכשיו (${on.length}):</span>
+   ${on.slice(0,MAX).map(p=>html`<span key=${p.name} title=${p.name} style=${{background:userColor(p.name,names),color:'#fff',width:28,height:28,borderRadius:'50%',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:700,border:p.name===meName?'2px solid #fff':'2px solid transparent'}}>${initials(p.name)}</span>`)}
+   ${on.length>MAX&&html`<span className="text-xs" style=${{opacity:.85}}>+${on.length-MAX}</span>`}</div>`;
+}
 const WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 const isWork=d=>new Date(d+'T00:00:00').getDay()<=4;
 const fmtD=d=>d.split('-').reverse().join('/');
@@ -247,18 +260,19 @@ const callFn=async body=>{
     if(data&&data.error)return{error:data.error};return{data}}catch(e){return{error:'הפעולה נכשלה'}}};
 function SetupScreen({user,onDone,onOut}){
   const hasName=!!(user.app_metadata||{}).name;
-  const[names,setNames]=useState(null);const[name,setName]=useState('');const[p1,setP1]=useState('');const[p2,setP2]=useState('');const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
+  const[names,setNames]=useState(null);const[name,setName]=useState('');const[p1,setP1]=useState('');const[p2,setP2]=useState('');const[showPw,setShowPw]=useState(false);const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
   useEffect(()=>{if(hasName)return;callFn({action:'free_names'}).then(r=>setNames(r.data?r.data.names:[]))},[]);
-  const go=async()=>{setErr('');if(!hasName&&!name)return setErr('יש לבחור את שמך מהרשימה');if(p1.length<6)return setErr('הסיסמה חייבת להכיל לפחות 6 תווים');if(p1!==p2)return setErr('הסיסמאות אינן זהות');
+  const go=async()=>{setErr('');if(!hasName&&!name)return setErr('יש לבחור את שמך מהרשימה');if(p1.length<6)return setErr('הסיסמה חייבת להכיל לפחות 6 תווים');if(p1==='123456')return setErr('יש לבחור סיסמה שונה מסיסמת ברירת המחדל');if(p1!==p2)return setErr('הסיסמאות אינן זהות');
     setBusy(true);const r=await callFn({action:'setup',name,password:p1});if(r.error){setErr(r.error);setBusy(false);return}
     await sb.auth.refreshSession();setBusy(false);onDone()};
   return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
-   <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-3xl font-bold">ברוכה הבאה לאקסלית</h1><p className="mt-2" style=${{opacity:.85}}>כניסה ראשונה: יש לבחור שם וסיסמה אישית. מעכשיו החשבון יהיה על שמך.</p></div>
+   <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-3xl font-bold">ברוכה הבאה ל-<${Brand} s=${30}/></h1><p className="mt-2" style=${{opacity:.85}}>כניסה ראשונה: יש לבחור שם וסיסמה אישית. מעכשיו החשבון יהיה על שמך.</p></div>
     <div className="card" style=${{boxShadow:'0 12px 40px rgba(0,0,0,.35)'}}>
      ${hasName?html`<div className="mb-3">השם שלך: <b>${user.app_metadata.name}</b></div>`:html`<label className="block mb-1 text-sm" htmlFor="sn">השם שלי</label>
       <select id="sn" className="inp w-full mb-3" value=${name} onChange=${e=>{setName(e.target.value);setErr('')}}><option value="">${names===null?'טוען…':'בחרי את שמך מהרשימה'}</option>${(names||[]).map(x=>html`<option key=${x}>${x}</option>`)}</select>`}
-     <label className="block mb-1 text-sm" htmlFor="sp1">סיסמה חדשה</label><input id="sp1" type="password" autoComplete="new-password" className="inp w-full mb-3" value=${p1} onChange=${e=>{setP1(e.target.value);setErr('')}} dir="ltr"/>
-     <label className="block mb-1 text-sm" htmlFor="sp2">אימות סיסמה</label><input id="sp2" type="password" autoComplete="new-password" className="inp w-full mb-2" value=${p2} onChange=${e=>{setP2(e.target.value);setErr('')}} onKeyDown=${e=>e.key==='Enter'&&go()} dir="ltr"/>
+     <label className="block mb-1 text-sm" htmlFor="sp1">סיסמה חדשה</label><input id="sp1" type=${showPw?'text':'password'} autoComplete="new-password" className="inp w-full mb-3" value=${p1} onChange=${e=>{setP1(e.target.value);setErr('')}} dir="ltr"/>
+     <label className="block mb-1 text-sm" htmlFor="sp2">אימות סיסמה</label><input id="sp2" type=${showPw?'text':'password'} autoComplete="new-password" className="inp w-full mb-2" value=${p2} onChange=${e=>{setP2(e.target.value);setErr('')}} onKeyDown=${e=>e.key==='Enter'&&go()} dir="ltr"/>
+     <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked=${showPw} onChange=${e=>setShowPw(e.target.checked)}/> הצגת הסיסמה</label>
      <div role="alert" className="text-sm mb-2" style=${{color:'var(--bad)',minHeight:20}}>${err}</div>
      <button className="btn btn-p w-full mb-2" disabled=${busy} onClick=${go}>שמירה והמשך</button>
      <button className="btn w-full" onClick=${onOut}>התנתקות</button></div></div></main>`;
@@ -1057,7 +1071,8 @@ function MonthsPage({me,isAdmin,names,months,mrows,olds,third}){
 function App({user}){
   const admin=(user.app_metadata||{}).role==='admin';
   const me=(user.app_metadata||{}).name||user.email||'';const[prof,setProf]=useState(false);const[page,setPage]=useState(1);const[attForce,setAttForce]=useState(false);
-  const{reqs,olds,man,att,third,pages,prows,months,mrows,names,status,canWrite}=useStore();const day=useToday();
+  const{reqs,olds,man,att,third,pages,prows,months,mrows,names,status,canWrite,pres}=useStore();const day=useToday();
+  useEffect(()=>{if(!me)return;const beat=()=>Store.heartbeat(user.id,me);beat();const t=setInterval(()=>{if(!document.hidden)beat()},30000);const v=()=>{if(!document.hidden)beat()};document.addEventListener('visibilitychange',v);return()=>{clearInterval(t);document.removeEventListener('visibilitychange',v)}},[user.id,me]);
   const todays=reqs.filter(r=>r.date===day);
   const needAtt=!admin&&status==='live'&&isWork(day)&&!att.some(a=>a.name===me&&a.date===day&&a.tin);
   const tabs=[[1,'הבדיקות שלי'],[2,'בדיקות שניות'],[3,'בדיקת תיקים ישנים'],[5,'בדיקות שלישיות'],[6,'בדיקה לפי חודשים'],...pages.map(p=>['c:'+p.id,p.title]),...(admin?[[4,'לוח בקרה'],[7,'חשבונות']]:[])];
@@ -1066,16 +1081,17 @@ function App({user}){
   return html`<div>
    <header style=${{background:'var(--brand)',color:'#fff'}}>
     <div className="max-w-6xl mx-auto px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
-     <div className="flex items-center gap-2"><${Logo} s=${28}/><span className="font-bold text-lg">אקסלית</span><span dir="ltr" style=${{letterSpacing:'.2em',opacity:.75,fontSize:12}}>EXCELIT</span></div>
+     <div className="flex items-center gap-2"><${Logo} s=${30}/><${Brand} s=${22}/></div>
      <div className="flex items-center gap-3 text-sm"><span><span className="dot ml-1" style=${{background:st[0]}}></span>${st[1]}</span><span>שלום, ${me}${admin?' (מנהל)':''}</span>
       <button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setProf(true)}>הפרופיל שלי</button><button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>sb.auth.signOut()}>התנתקות</button></div></div>
+    <${OnlineBar} pres=${pres} names=${names} meName=${me}/>
     <nav className="nav max-w-6xl mx-auto px-4 flex overflow-x-auto">${tabs.map(([k,l])=>html`<button key=${k} aria-current=${cur===k?'page':undefined} onClick=${()=>setPage(k)}>${l}</button>`)}</nav>
    </header>
    <main className=${'max-w-6xl mx-auto p-4'+(needAtt?' locked':'')} aria-disabled=${needAtt?'true':undefined} inert=${needAtt?'':undefined}>${!canWrite&&html`<div className="card mb-4" style=${{color:'var(--q)',background:'var(--qbg)'}}>יש לך הרשאת צפייה בלבד, ולכן אי אפשר להוסיף או לערוך. בקשי מבעלת המערכת הרשאת Contributor.</div>`}${status==='loading'?html`<div className="card">טוען נתונים…</div>`:status==='error'?html`<div className="card" style=${{color:'var(--bad)'}}>אין גישה למסד הנתונים. ודאי שאת מחוברת ל-Claude ושהמערכת שותפה איתך, ואז רענני את הדף.</div>`:cur===1?html`<${MyChecks} me=${me} reqs=${todays} names=${names} day=${day} man=${man} att=${att} admin=${admin}/>`:cur===2?html`<${Second} me=${me} reqs=${todays} names=${names} day=${day}/>`:cur===3?html`<${OldFiles} me=${me} olds=${olds} names=${names} isAdmin=${admin}/>`:cur===6?html`<${MonthsPage} me=${me} isAdmin=${admin} names=${names} months=${months} mrows=${mrows} olds=${olds} third=${third}/>`:cur===5?html`<${ThirdPage} me=${me} olds=${olds} third=${third} names=${names} isAdmin=${admin}/>`:typeof cur==='string'?html`<${CustomPage} page=${pages.find(p=>'c:'+p.id===cur)} rows=${prows.filter(r=>r.pid===cur.slice(2))} isAdmin=${admin} me=${me} names=${names}/>`:cur===7&&admin?html`<${AccountsPage} names=${names} meId=${user.id}/>`:cur===4&&admin?html`<${Dashboard} reqs=${reqs} olds=${olds} names=${names} day=${day} man=${man} att=${att} third=${third} pages=${pages} prows=${prows} me=${me} mrows=${mrows} months=${months}/>`:null}</main>
    ${needAtt&&!attForce&&html`<div role="alertdialog" aria-modal="true" aria-label="לא עדכנת נוכחות" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.55)',zIndex:45}}><div className="card w-full max-w-sm text-center space-y-3"><h2 className="text-xl font-bold">לא עדכנת נוכחות</h2><p style=${{color:'var(--muted)'}}>כדי להתחיל לעבוד יש לעדכן שעת כניסה בנוכחות. עד אז הכפתורים והשדות במערכת חסומים.</p><button className="btn btn-p" onClick=${()=>setAttForce(true)}>עדכון נוכחות</button></div></div>`}
    ${needAtt&&attForce&&html`<${AttendanceDrawer} names=${names} att=${att} day=${day} focusName=${me} onClose=${()=>setAttForce(false)}/>`}
    ${prof&&html`<${ProfileModal} user=${user} me=${me} onClose=${()=>setProf(false)}/>`}
-   <footer className="text-center text-sm py-6" style=${{color:'var(--muted)'}}>אקסלית (EXCELIT) · פותח על ידי TNG</footer>
+   <footer className="text-center text-sm py-6" style=${{color:'var(--muted)'}}>Excel it · פותח על ידי TNG</footer>
   </div>`;
 }
 const nameEmail=async n=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n.normalize('NFC').trim()));return 'u'+[...new Uint8Array(b)].slice(0,6).map(x=>x.toString(16).padStart(2,'0')).join('')+'@excelit.local'};
@@ -1090,32 +1106,42 @@ class ErrBoundary extends React.Component{
       React.createElement('button',{onClick:()=>location.reload(),style:{padding:'6px 14px',marginTop:8}},'רענון'))}
 }
 function AuthGate(){
-  const[st,setSt]=useState('loading');const[user,setUser]=useState(null);const[mode,setMode]=useState('name');const showEmail=location.hash==='#email';const[team,setTeam]=useState(null);const[who,setWho]=useState('');const[email,setEmail]=useState('');const[pw,setPw]=useState('');const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
+  const[st,setSt]=useState('loading');const[user,setUser]=useState(null);const[mode,setMode]=useState('name');const showEmail=location.hash==='#email';
+  const[team,setTeam]=useState(null);const[admins,setAdmins]=useState([]);const[who,setWho]=useState('');const[email,setEmail]=useState('');const[pw,setPw]=useState('');const[showPw,setShowPw]=useState(false);const[err,setErr]=useState('');const[busy,setBusy]=useState(false);
   useEffect(()=>{
     if(!sb){setSt('noconfig');return}
-    sb.from('docs').select('id,data').eq('collection','config').in('id',['team','login']).then(({data})=>{const n=[];(data||[]).forEach(r=>{const a=r.id==='team'?r.data&&r.data.names:r.data&&r.data.extra;if(Array.isArray(a))n.push(...a)});setTeam([...new Set(n)].sort((a,b)=>a.localeCompare(b,'he')))},()=>setTeam([]));
+    sb.from('docs').select('id,data').eq('collection','config').in('id',['team','login']).then(({data})=>{
+      let t=[],a=[];(data||[]).forEach(r=>{if(r.id==='team'&&r.data&&Array.isArray(r.data.names))t=r.data.names;if(r.id==='login'&&r.data&&Array.isArray(r.data.admins))a=r.data.admins});
+      const srt=x=>[...new Set(x)].sort((p,q)=>p.localeCompare(q,'he'));setTeam(srt(t));setAdmins(srt(a))},()=>setTeam([]));
     const apply=session=>{if(session){setUser(session.user);_sessionResolve();setSt('in')}else{setUser(null);setSt('out')}};
     sb.auth.getSession().then(({data})=>apply(data.session));
     const{data:l}=sb.auth.onAuthStateChange((ev,session)=>{if(ev==='USER_UPDATED'&&session){setUser(session.user);return}apply(session)});
     return()=>l.subscription.unsubscribe()},[]);
-  const login=async()=>{const id=mode==='name'?who:email.trim();if(!id||!pw||busy)return;setBusy(true);setErr('');
-    const em=mode==='name'?await nameEmail(id):id;
+  const byName=mode!=='email';
+  const login=async()=>{const id=byName?who:email.trim();if(!id||!pw||busy)return;setBusy(true);setErr('');
+    const em=byName?await nameEmail(id):id;
     const{error}=await sb.auth.signInWithPassword({email:em,password:pw});
-    if(error)setErr(mode==='name'?'שם או סיסמה שגויים':'אימייל או סיסמה שגויים');setBusy(false)};
+    if(error)setErr(error.message&&/banned|disabled/i.test(error.message)?'החשבון הושבת. יש לפנות למנהלת':(byName?'שם או סיסמה שגויים':'אימייל או סיסמה שגויים'));setBusy(false)};
   if(st==='loading')return html`<main className="min-h-screen flex items-center justify-center" style=${{color:'var(--muted)'}}>טוען…</main>`;
   if(st==='noconfig')return html`<main className="min-h-screen flex items-center justify-center p-4"><div className="card max-w-md"><h1 className="font-bold text-xl mb-2">חסרה הגדרת Supabase</h1><p style=${{color:'var(--muted)'}}>יש להגדיר את משתני הסביבה SUPABASE_URL ו-SUPABASE_ANON_KEY בפרויקט ב-Vercel ולבצע פריסה מחדש (ראו README).</p></div></main>`;
-  if(st==='out')return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
-    <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="text-4xl font-bold">אקסלית</h1><div style=${{letterSpacing:'.4em',opacity:.85,fontWeight:500}} dir="ltr">EXCELIT</div><p className="mt-2" style=${{opacity:.85}}>ניהול ובקרת תיקים לצוות חשבות</p></div>
+  if(st==='out'){
+    const opts=['בודקת','מנהלת'].concat(showEmail?['אימייל']:[]);const val=mode==='name'?'בודקת':mode==='admin'?'מנהלת':'אימייל';
+    const list=mode==='admin'?admins:(team||[]);
+    return html`<main className="min-h-screen flex flex-col items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}>
+    <div className="w-full max-w-sm"><div className="text-center mb-6" style=${{color:'#fff'}}><div className="flex justify-center mb-3"><${Logo} s=${72}/></div><h1><${Brand} s=${44}/></h1><p className="mt-2" style=${{opacity:.85}}>ניהול ובקרת תיקים לצוות חשבות</p></div>
      <div className="card" style=${{boxShadow:'0 12px 40px rgba(0,0,0,.35)'}}>
-      ${showEmail&&html`<div className="mb-3"><${Seg} label="סוג כניסה" opts=${['שם','אימייל']} val=${mode==='name'?'שם':'אימייל'} onChange=${m=>{setMode(m==='שם'?'name':'email');setErr('')}}/></div>`}
-      ${mode==='name'?html`<label className="block mb-1 text-sm" htmlFor="who">השם שלי</label>
-       <select id="who" className="inp w-full mb-3" value=${who} onChange=${e=>{setWho(e.target.value);setErr('')}}><option value="">${team===null?'טוען…':'בחרי את שמך מהרשימה'}</option>${(team||[]).map(x=>html`<option key=${x}>${x}</option>`)}</select>`
+      <div className="mb-3"><${Seg} label="סוג כניסה" opts=${opts} val=${val} onChange=${m=>{setMode(m==='בודקת'?'name':m==='מנהלת'?'admin':'email');setWho('');setErr('')}}/></div>
+      ${byName?html`<label className="block mb-1 text-sm" htmlFor="who">${mode==='admin'?'שם המנהלת':'השם שלי'}</label>
+       <select id="who" className="inp w-full mb-3" value=${who} onChange=${e=>{setWho(e.target.value);setErr('')}}><option value="">${team===null?'טוען…':'בחרי את שמך מהרשימה'}</option>${list.map(x=>html`<option key=${x}>${x}</option>`)}</select>`
       :html`<label className="block mb-1 text-sm" htmlFor="em">אימייל</label><input id="em" type="email" autoComplete="username" className="inp w-full mb-3" value=${email} onChange=${e=>setEmail(e.target.value)} dir="ltr"/>`}
-      <label className="block mb-1 text-sm" htmlFor="pw">סיסמה</label><input id="pw" type="password" autoComplete="current-password" className="inp w-full mb-2" value=${pw} onChange=${e=>{setPw(e.target.value);setErr('')}} onKeyDown=${e=>e.key==='Enter'&&login()} dir="ltr"/>
+      <label className="block mb-1 text-sm" htmlFor="pw">סיסמה</label><input id="pw" type=${showPw?'text':'password'} autoComplete="current-password" className="inp w-full mb-2" value=${pw} onChange=${e=>{setPw(e.target.value);setErr('')}} onKeyDown=${e=>e.key==='Enter'&&login()} dir="ltr"/>
+      <label className="flex items-center gap-2 text-sm mb-2"><input type="checkbox" checked=${showPw} onChange=${e=>setShowPw(e.target.checked)}/> הצגת הסיסמה</label>
       <div role="alert" className="text-sm mb-2" style=${{color:'var(--bad)',minHeight:20}}>${err}</div>
-      <button className="btn btn-p w-full" disabled=${!(mode==='name'?who:email.trim())||!pw||busy} onClick=${login}>התחברות</button></div>
-     <footer className="mt-8 text-sm text-center" style=${{color:'rgba(255,255,255,.8)'}}>פותח על ידי TNG</footer></div></main>`;
-  if((user.app_metadata||{}).role!=='admin'&&(user.app_metadata||{}).must_setup!==false)return html`<${SetupScreen} key=${user.id} user=${user} onDone=${()=>{}} onOut=${()=>sb.auth.signOut()}/>`;
+      <button className="btn btn-p w-full" disabled=${!(byName?who:email.trim())||!pw||busy} onClick=${login}>התחברות</button>
+      <p className="text-sm mt-3" style=${{color:'var(--muted)'}}>כניסה ראשונה? הסיסמה היא <b dir="ltr">123456</b>. מיד לאחר הכניסה תתבקשי לבחור סיסמה אישית.</p></div>
+     <footer className="mt-8 text-sm text-center" style=${{color:'rgba(255,255,255,.8)'}}>פותח על ידי TNG</footer></div></main>`}
+  const am=user.app_metadata||{};
+  if(am.must_setup===true||(am.role!=='admin'&&am.must_setup===undefined))return html`<${SetupScreen} key=${user.id} user=${user} onDone=${()=>{}} onOut=${()=>sb.auth.signOut()}/>`;
   return html`<${App} key=${user.id} user=${user}/>`;
 }
 ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(ErrBoundary,null,React.createElement(AuthGate)));
