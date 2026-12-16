@@ -1,4 +1,4 @@
-// אקסלית - קליפת שולחן עבודה (Electron). הממשק נטען מקבצים מקומיים בתוך התוכנה,
+// Excel it - קליפת שולחן עבודה (Electron). הממשק נטען מקבצים מקומיים בתוך התוכנה,
 // והנתונים נשמרים ב-Supabase (ענן) ולכן משותפים לכל המשתמשות.
 const { app, BrowserWindow, protocol, net, shell, Menu } = require('electron');
 const path = require('node:path');
@@ -16,7 +16,7 @@ let win;
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 880, minWidth: 900, minHeight: 600,
-    title: 'אקסלית (EXCELIT)',
+    title: 'Excel it',
     icon: path.join(__dirname, 'build', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },

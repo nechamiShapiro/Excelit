@@ -1,4 +1,4 @@
-# אקסלית (EXCELIT)
+# Excel it
 
 ניהול ובקרת תיקים לצוות חשבות. פותח על ידי TNG.
 
@@ -25,7 +25,7 @@ vercel.json           הגדרות פריסה
 ```bash
 git init
 git add .
-git commit -m "EXCELIT"
+git commit -m "Excel it"
 git remote add origin <כתובת הריפוזיטורי>
 git push -u origin main
 ```
@@ -75,5 +75,5 @@ npx serve public
 
 
 ## תוכנה למחשב (EXE)
-תיקיית `desktop/` עוטפת את האתר בתוכנת Windows (Electron, קובץ נייד יחיד `Excelit.exe`, בלי התקנה). הממשק יושב בתוך התוכנה והנתונים ב-Supabase, כך שכל המשתמשות עובדות על אותו מסד.
-הבנייה רצה ב-GitHub Actions (`.github/workflows/build-exe.yml`): לשונית Actions, הרצה אחרונה, Artifacts, `Excelit-exe`.
+תיקיית `desktop/` עוטפת את האתר בתוכנת Windows (Electron, קובץ נייד יחיד `Excel-it.exe`, בלי התקנה). הממשק יושב בתוך התוכנה והנתונים ב-Supabase, כך שכל המשתמשות עובדות על אותו מסד.
+הבנייה רצה ב-GitHub Actions (`.github/workflows/build-exe.yml`): לשונית Actions, הרצה אחרונה, Artifacts, `Excel-it-exe`.

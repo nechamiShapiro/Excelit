@@ -25,6 +25,6 @@ jobs:
         working-directory: desktop
       - uses: actions/upload-artifact@v4
         with:
-          name: Excelit-exe
-          path: desktop/dist/Excelit.exe
+          name: Excel-it-exe
+          path: desktop/dist/Excel-it.exe
           retention-days: 90

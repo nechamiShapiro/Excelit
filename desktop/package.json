@@ -1,8 +1,8 @@
 {
   "name": "excelit-desktop",
-  "productName": "אקסלית",
+  "productName": "Excel it",
   "version": "1.0.0",
-  "description": "אקסלית (EXCELIT) - תוכנה למחשב. הנתונים נשמרים בענן ומשותפים לכל הצוות. פותח על ידי TNG",
+  "description": "Excel it - תוכנה למחשב. הנתונים נשמרים בענן ומשותפים לכל הצוות. פותח על ידי TNG",
   "main": "main.js",
   "author": "TNG",
   "private": true,
@@ -16,11 +16,25 @@
   },
   "build": {
     "appId": "co.tng.excelit",
-    "productName": "Excelit",
+    "productName": "Excel it",
     "artifactName": "Excelit-${version}.${ext}",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "build/icon.png", "app/**/*"],
-    "win": { "target": ["portable"], "icon": "build/icon.png" },
-    "portable": { "artifactName": "Excelit.exe" }
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "build/icon.png",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "Excel-it.exe"
+    }
   }
 }
