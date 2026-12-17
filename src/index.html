@@ -180,7 +180,7 @@ function makeStore(){
       ok?added++:failed++;onProg&&onProg(added+failed)}};
     await Promise.all([worker(),worker(),worker(),worker()]);
     return{added,failed}};
-  api.saveManual=async(name,date,v)=>{try{let h=5381;for(const c of String(name))h=((h*33)^c.codePointAt(0))>>>0;await db.collection('manual').doc(date+'_'+h.toString(36)).set({name,date,direct:v.direct,g12:v.g12,change:v.change,ts:Date.now()});return{ok:true}}catch(e){return{ok:false}}};
+  api.saveManual=async(name,date,v)=>{try{let h=5381;for(const c of String(name))h=((h*33)^c.codePointAt(0))>>>0;await db.collection('manual').doc(date+'_'+h.toString(36)).set({name,date,direct:v.direct,g12:v.g12,change:v.change,cases:v.cases||[],ts:Date.now()});return{ok:true}}catch(e){return{ok:false}}};
   api.saveAtt=async(name,date,tin,tout)=>{try{let h=5381;for(const c of String(name))h=((h*33)^c.codePointAt(0))>>>0;await db.collection('attendance').doc(date+'_'+h.toString(36)).set({name,date,tin:tin||'',tout:tout||'',ts:Date.now()});return{ok:true}}catch(e){return{ok:false}}};
   api.setDoc=async(coll,id,data)=>{try{await db.collection(coll).doc(id).set(data);return{ok:true}}catch(e){return{ok:false}}};
   api.updDoc=async(coll,id,patch)=>{try{await db.collection(coll).doc(id).update(patch);return{ok:true}}catch(e){return{ok:false}}};
@@ -402,13 +402,21 @@ function MyChecks({me,reqs,names,day,man,att,admin}){
   const[attOpen,setAttOpen]=useState(false);
   const[num,setNum]=useState('');const[busy,setBusy]=useState(false);const[note,setNote]=useState(null);
   const mine=reqs.filter(r=>r.first===me).slice().reverse();
-  const[num2,setNum2]=useState('');const[busy2,setBusy2]=useState(false);const[note2,setNote2]=useState(null);
-  const save2=async()=>{const n=num2.trim();if(!n||busy2)return;setBusy2(true);const res=await Store.add(n,me,{skip2:true});setBusy2(false);
-    if(res.ok){setNum2('');setNote2({ok:true,t:'התיק '+n+' נרשם בהספק שלך להיום'})}else setNote2({ok:false,t:res.reason==='dup'?'מספר הבקשה '+n+' כבר קיים במערכת, ולכן לא נשמר':'השמירה נכשלה. בדקי את החיבור ונסי שוב'})};
+  const[cnum,setCnum]=useState('');const[ccat,setCcat]=useState('');const[cbusy,setCbusy]=useState(false);const[cnote,setCnote]=useState(null);
+  const CATS=[['direct','מעבירה ישר','var(--c4)'],['g12','דרגה 12','var(--c5)'],['change','בקשות לשינוי','var(--c6)']];
+  const catName=k=>(CATS.find(c=>c[0]===k)||[])[1]||k;
   const LK='manual:'+me+':'+day;
   const myMan=man.find(m=>m.name===me&&m.date===day);
   const base=myMan||(()=>{try{return JSON.parse(localStorage.getItem(LK)||'null')}catch(e){return null}})()||{};
   const manTotal=(+base.direct||0)+(+base.g12||0)+(+base.change||0);
+  const myCases=(base.cases||[]).slice().reverse();
+  const writeMan=async(next)=>{const r=await Store.saveManual(me,day,next);try{localStorage.setItem(LK,JSON.stringify(next))}catch(e){}return r};
+  const addCase=async()=>{const n=cnum.trim();if(!n||!ccat||cbusy)return;
+    if(man.some(m=>(m.cases||[]).some(c=>c.num===n))){setCnote({ok:false,t:'מספר התיק '+n+' כבר נרשם במערכת, ולכן לא נשמר'});return}
+    setCbusy(true);const next={direct:+base.direct||0,g12:+base.g12||0,change:+base.change||0,cases:[...(base.cases||[]),{num:n,cat:ccat,ts:Date.now()}]};next[ccat]+=1;
+    const r=await writeMan(next);setCbusy(false);
+    if(r.ok){setCnum('');setCnote({ok:true,t:'התיק '+n+' נרשם בקטגוריה ״'+catName(ccat)+'״ ונספר בהספק שלך'})}else setCnote({ok:false,t:'השמירה נכשלה, נסי שוב'})};
+  const delCase=async c=>{const next={direct:+base.direct||0,g12:+base.g12||0,change:+base.change||0,cases:(base.cases||[]).filter(x=>x.num!==c.num)};next[c.cat]=Math.max(0,next[c.cat]-1);const r=await writeMan(next);setCnote(r.ok?{ok:true,t:'התיק '+c.num+' נמחק'}:{ok:false,t:'המחיקה נכשלה'})};
   const[mv,setMv]=useState({direct:'',g12:'',change:''});const[mmsg,setMmsg]=useState(null);const[mb,setMb]=useState(false);const dirty=useRef(false);
   const bs=JSON.stringify([base.direct,base.g12,base.change]);
   useEffect(()=>{if(!dirty.current)setMv({direct:base.direct==null?'':String(base.direct),g12:base.g12==null?'':String(base.g12),change:base.change==null?'':String(base.change)})},[bs,day,me]);
@@ -433,16 +441,12 @@ function MyChecks({me,reqs,names,day,man,att,admin}){
      <input aria-label="מספר בקשה" autoFocus className="inp flex-1" style=${{minWidth:200}} placeholder="מספר בקשה" value=${num} onChange=${e=>{setNum(e.target.value);setNote(null)}} onKeyDown=${e=>e.key==='Enter'&&save()}/>
      <button className="btn btn-p" disabled=${busy||!num.trim()} onClick=${save}>שמור</button></div>
     <div role="status" className="text-sm mt-2" style=${{minHeight:20,color:note?(note.ok?'var(--ok)':'var(--bad)'):'var(--muted)'}}>${note?note.t:'בודקת ראשונה: '+me+'. התאריך נקבע אוטומטית.'}</div></section>
-   <section className="card"><h2 className="font-bold mb-1">הוספת תיק להספק (בלי בדיקה שנייה)</h2>
-    <p className="text-sm mb-3" style=${{color:'var(--muted)'}}>נרשם מספר התיק, שמך והתאריך של היום אוטומטית. התיק נספר בהספק שלך, ולא עובר ללשונית ״בדיקות שניות״.</p>
-    <div className="flex flex-wrap items-center gap-3"><input aria-label="מספר תיק להספק" className="inp flex-1" style=${{minWidth:200}} placeholder="מספר תיק" value=${num2} onChange=${e=>{setNum2(e.target.value);setNote2(null)}} onKeyDown=${e=>e.key==='Enter'&&save2()}/><button className="btn btn-p" disabled=${busy2||!num2.trim()} onClick=${save2}>הוספה להספק</button></div>
-    <div role="status" className="text-sm mt-2" style=${{minHeight:20,color:note2?(note2.ok?'var(--ok)':'var(--bad)'):'var(--muted)'}}>${note2?note2.t:'בודקת: '+me+'. התאריך: '+fmtD(day)}</div></section>
-   <section className="card"><h2 className="font-bold mb-1">כמויות ידניות להיום</h2>
-    <p className="text-sm mb-3" style=${{color:'var(--muted)'}}>המספר שמוזן כאן מחליף את המספר הקודם (לא מתווסף אליו), ומשפיע על הסך הכולל ועל הגרפים בלבד. הוא לא מוסיף שורות לטבלה. שדה ריק נשאר כמו שהיה.</p>
-    <div className="grid sm:grid-cols-3 gap-3">
-     ${[['direct','מעבירה ישר'],['g12','דרגה 12'],['change','בקשות לשינוי']].map(([k,l])=>html`<div key=${k}><label className="block text-sm mb-1" htmlFor=${'m'+k}>${l}</label><input id=${'m'+k} inputMode="numeric" className="inp w-full" value=${mv[k]} onChange=${e=>{dirty.current=true;setMmsg(null);setMv({...mv,[k]:e.target.value})}} onKeyDown=${e=>e.key==='Enter'&&saveMan()}/></div>`)}</div>
-    <div className="flex items-center gap-3 mt-3"><button className="btn btn-p" disabled=${mb} onClick=${saveMan}>שמור כמויות</button>
-     <span role="status" className="text-sm" style=${{color:mmsg?(mmsg.ok?'var(--ok)':'var(--bad)'):'var(--muted)'}}>${mmsg?mmsg.t:''}</span></div></section>
+   <section className="card"><h2 className="font-bold mb-1">הוספת תיק לפי קטגוריה</h2>
+    <p className="text-sm mb-3" style=${{color:'var(--muted)'}}>מזינים מספר תיק אחד ובוחרים קטגוריה. נרשמים אוטומטית שמך והתאריך של היום, והתיק נספר בהספק שלך בקטגוריה שנבחרה (ולא עובר ללשונית ״בדיקות שניות״).</p>
+    <div className="flex flex-wrap items-center gap-3 mb-3">${CATS.map(([k,l,c])=>html`<button key=${k} type="button" className="btn" aria-pressed=${ccat===k} onClick=${()=>{setCcat(k);setCnote(null)}} style=${{borderColor:c,borderWidth:2,background:ccat===k?c:'var(--card)',color:ccat===k?'#fff':'var(--ink)',fontWeight:600}}>${l}</button>`)}</div>
+    <div className="flex flex-wrap items-center gap-3"><input aria-label="מספר תיק" className="inp flex-1" style=${{minWidth:200}} placeholder="מספר תיק" value=${cnum} onChange=${e=>{setCnum(e.target.value);setCnote(null)}} onKeyDown=${e=>e.key==='Enter'&&addCase()}/><button className="btn btn-p" disabled=${cbusy||!cnum.trim()||!ccat} onClick=${addCase}>הוספה</button></div>
+    <div role="status" className="text-sm mt-2" style=${{minHeight:20,color:cnote?(cnote.ok?'var(--ok)':'var(--bad)'):'var(--muted)'}}>${cnote?cnote.t:(ccat?'':'בחרי קטגוריה. ')+'בודקת: '+me+' · תאריך: '+fmtD(day)}</div>
+    ${myCases.length>0&&html`<div className="scroll mt-3"><table><thead><tr><th>#</th><th>מספר תיק</th><th>קטגוריה</th><th>בודקת</th><th>תאריך</th><th></th></tr></thead><tbody>${myCases.map((c,i)=>html`<tr key=${c.num}><td>${i+1}</td><td className="font-medium">${c.num}</td><td><span style=${{color:(CATS.find(x=>x[0]===c.cat)||[])[2],fontWeight:700}}>${catName(c.cat)}</span></td><td>${me}</td><td>${fmtD(day)}</td><td><button className="btn" style=${{padding:'2px 10px'}} onClick=${()=>delCase(c)} aria-label=${'מחיקת תיק '+c.num}>מחיקה</button></td></tr>`)}</tbody></table></div>`}</section>
    <section className="card"><h2 className="font-bold mb-3">ההספק שלך היום (${day})</h2>
     <div className="grid grid-cols-3 gap-3 text-center">
      ${[['סה״כ תיקים',mine.length+manTotal,'var(--ink)'],['תקינים',mine.filter(r=>r.status==='תקין').length,'var(--ok)'],['לא תקינים',mine.filter(r=>r.status==='לא תקין').length,'var(--bad)']].map(([l,v,c])=>html`<div key=${l}><div className="text-4xl font-bold" style=${{color:c}}>${v}</div><div style=${{color:'var(--muted)'}}>${l}</div></div>`)}</div></section>
