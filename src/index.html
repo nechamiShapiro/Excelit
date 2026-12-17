@@ -38,6 +38,20 @@ body{background:var(--bg);color:var(--ink);font-family:'Heebo',system-ui,Arial,s
 table{width:100%;border-collapse:collapse}
 th{text-align:start;font-weight:500;color:var(--muted);font-size:14px;padding:8px;border-bottom:1px solid var(--line);background:var(--card)}
 td{padding:8px;border-bottom:1px solid var(--line)}
+.t3box{overflow:scroll;max-height:calc(100vh - 240px);min-height:280px;border:1px solid var(--line);border-radius:10px;scrollbar-width:auto;scrollbar-color:var(--c1) var(--line)}
+.t3box::-webkit-scrollbar{width:16px;height:16px}.t3box::-webkit-scrollbar-track{background:var(--line)}.t3box::-webkit-scrollbar-thumb{background:var(--c1);border-radius:8px;border:3px solid var(--line)}
+.t3{table-layout:fixed;width:100%;min-width:1080px;border-collapse:separate;border-spacing:0;font-size:11.5px}
+.t3 th{position:sticky;z-index:2;font-weight:600;font-size:10.5px;line-height:1.15;text-align:center;padding:3px 2px;border-bottom:1px solid rgba(255,255,255,.35);border-inline-start:1px solid rgba(255,255,255,.35);overflow-wrap:anywhere}
+.t3 tr.g th{top:0;height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;padding:0 2px}
+.t3 tr.h th{top:22px;height:46px;vertical-align:middle}
+.t3 td{padding:2px 3px;border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere;line-height:1.25}
+.t3 tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--bg) 60%,var(--card))}.t3 tbody tr:hover td{background:color-mix(in srgb,var(--c1) 10%,var(--card))}
+.t3 .inp{width:100%;padding:2px 3px;font-size:11.5px;border-radius:4px}
+.t3 select.inp{padding:1px 0;font-size:11px}
+.t3 .t3chip{font-size:10.5px;padding:0 6px}.t3n{text-align:center;color:var(--muted);width:2%}
+.t3nav{position:absolute;right:26px;bottom:26px;display:flex;flex-direction:column;gap:6px;z-index:5}
+.t3nav button{width:36px;height:36px;border-radius:50%;border:2px solid #fff;background:var(--brand);color:var(--brandtxt);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.t3nav button:hover{background:var(--c1);color:var(--lbl)}
 .scroll{overflow-x:auto}.locked{opacity:.45;filter:grayscale(1);pointer-events:none;user-select:none}
 .nav button{padding:10px 18px;color:#fff;background:transparent;border:0;border-bottom:3px solid transparent;cursor:pointer;font-weight:500;opacity:.8}
 .nav button[aria-current=page]{border-bottom-color:#fff;opacity:1;font-weight:700}
@@ -242,13 +256,17 @@ const Logo=({s=40})=>html`<svg width=${s} height=${s} viewBox="0 0 40 40" aria-h
 const Brand=({s=22,he=false,center=false})=>html`<span style=${{display:'inline-flex',flexDirection:'column',alignItems:center?'center':'flex-start',lineHeight:1.05}}><span dir="ltr" style=${{fontWeight:800,fontSize:s,letterSpacing:'-.02em',whiteSpace:'nowrap'}}>Excel<span style=${{color:'#5EEAD4'}}>It</span></span>${he&&html`<span style=${{fontSize:Math.max(11,Math.round(s*.5)),opacity:.85,fontWeight:500,letterSpacing:'.06em'}}>אקסלית</span>`}</span>`;
 const userColor=(name,list)=>{let i=list.indexOf(name);if(i<0){let h=0;for(const c of String(name))h=(h*31+c.codePointAt(0))>>>0;i=h%97}return 'hsl('+Math.round((i*137.508)%360)+' 62% '+(i%2?'38%':'44%')+')'};
 const initials=n=>{const w=String(n).replace(/[()]/g,' ').trim().split(/\s+/).filter(Boolean);return (w[0]?w[0][0]:'')+(w[1]?w[1][0]:'')};
-function OnlineBar({pres,names,meName}){
-  const[tick,setTick]=useState(0);useEffect(()=>{const t=setInterval(()=>setTick(x=>x+1),15000);return()=>clearInterval(t)},[]);
+function OnlineSide({pres,names,meName}){
+  const[open,setOpen]=useState(false);const[,setTick]=useState(0);useEffect(()=>{const t=setInterval(()=>setTick(x=>x+1),15000);return()=>clearInterval(t)},[]);
+  useEffect(()=>{if(!open)return;const k=e=>{if(e.key==='Escape')setOpen(false)};document.addEventListener('keydown',k);return()=>document.removeEventListener('keydown',k)},[open]);
   const now=Date.now();const seen=new Set();const on=pres.filter(p=>p.name&&now-(p.ts||0)<75000&&!seen.has(p.name)&&seen.add(p.name)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
-  if(!on.length)return null;const MAX=14;
-  return html`<div className="max-w-6xl mx-auto px-4 pb-2 flex items-center gap-1 flex-wrap" aria-label="מחוברות עכשיו"><span className="text-xs ml-2" style=${{opacity:.8}}>מחוברות עכשיו (${on.length}):</span>
-   ${on.slice(0,MAX).map(p=>html`<span key=${p.name} title=${p.name} style=${{background:userColor(p.name,names),color:'#fff',width:28,height:28,borderRadius:'50%',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:700,border:p.name===meName?'2px solid #fff':'2px solid transparent'}}>${initials(p.name)}</span>`)}
-   ${on.length>MAX&&html`<span className="text-xs" style=${{opacity:.85}}>+${on.length-MAX}</span>`}</div>`;
+  const dot=n=>html`<span style=${{background:userColor(n,names),color:'#fff',width:30,height:30,borderRadius:'50%',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:700,flex:'none'}}>${initials(n)}</span>`;
+  return html`<div>
+   <button type="button" onClick=${()=>setOpen(o=>!o)} aria-expanded=${open} aria-label=${'מחוברות עכשיו: '+on.length} style=${{position:'fixed',top:'42%',right:0,zIndex:40,background:'var(--brand)',color:'var(--brandtxt)',border:'2px solid #fff',borderInlineEnd:0,borderRadius:'10px 0 0 10px',padding:'10px 8px',cursor:'pointer',writingMode:'vertical-rl',fontWeight:600,fontSize:13,boxShadow:'0 2px 10px rgba(0,0,0,.35)',display:'flex',alignItems:'center',gap:6}}><span className="dot" style=${{background:'#4ADE80',display:'inline-block'}}></span>מחוברות עכשיו (${on.length})</button>
+   ${open&&html`<div role="dialog" aria-label="מחוברות עכשיו" style=${{position:'fixed',top:0,bottom:0,right:0,width:'min(320px,92vw)',zIndex:50,background:'var(--card)',color:'var(--ink)',borderInlineStart:'1px solid var(--line)',boxShadow:'-6px 0 24px rgba(0,0,0,.3)',display:'flex',flexDirection:'column'}}>
+     <div className="flex items-center justify-between p-3" style=${{background:'var(--brand)',color:'var(--brandtxt)'}}><b>מחוברות עכשיו (${on.length})</b><button type="button" className="btn" style=${{padding:'2px 10px'}} onClick=${()=>setOpen(false)} aria-label="סגירה">✕</button></div>
+     <div className="p-3" style=${{overflowY:'auto',flex:1}}>${on.length?on.map(p=>html`<div key=${p.name} className="flex items-center gap-3 py-2" style=${{borderBottom:'1px solid var(--line)'}}>${dot(p.name)}<span className="font-medium">${p.name}${p.name===meName?' (את)':''}</span><span className="dot mr-auto" style=${{background:'#22C55E',display:'inline-block'}}></span></div>`):html`<div style=${{color:'var(--muted)'}}>אין מחוברות כרגע</div>`}
+      <div className="text-xs mt-3" style=${{color:'var(--muted)'}}>מחוברת = פעילה ב-75 השניות האחרונות. הרשימה מתעדכנת אוטומטית.</div></div></div>`}</div>`;
 }
 const WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 const isWork=d=>new Date(d+'T00:00:00').getDay()<=4;
@@ -553,6 +571,53 @@ function UsersDrawer({names,onClose}){
     <div role="status" className="text-sm mt-3" style=${{minHeight:20,color:'var(--muted)'}}>${msg}</div></aside></div>`;
 }
 
+/* ---- מעקב שבועי וחודשי של הספקי הבנות ---- */
+const HMON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const ymdOf=dt=>dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+const wkStart=d=>{const dt=new Date(d+'T00:00:00');dt.setDate(dt.getDate()-dt.getDay());return ymdOf(dt)};
+const shortD=d=>d.slice(8)+'/'+d.slice(5,7);
+function Throughput({reqs,olds,mrows,man,tAll,prows,names}){
+  const[mode,setMode]=useState('week');const[nWeeks,setNW]=useState(8);const[nMon,setNM]=useState(6);const[who,setWho]=useState('');const[xm,setXm]=useState('');
+  const t0=today();
+  const ev=[];const add=(n,d,c)=>{if(n&&d&&/^\d{4}-\d{2}-\d{2}/.test(d)&&c>0)ev.push([n,d.slice(0,10),c])};
+  reqs.forEach(r=>{add(r.first,r.date,1);add(r.second,r.date,1)});
+  olds.forEach(r=>{if(r.checked)add(r.checkedBy,r.checkedDate,1)});
+  mrows.forEach(r=>{if(r.checked)add(r.checkedBy,r.checkDate,1)});
+  man.forEach(m=>add(m.name,m.date,(+m.direct||0)+(+m.g12||0)+(+m.change||0)));
+  tAll.forEach(r=>{if(r.st3&&r.st3!=='לא נבדק')add(r.third,r.d3,1)});
+  prows.forEach(r=>{if(r.checked)add(r.checkedBy,r.checkedDate,1)});
+  const keyOf=d=>mode==='week'?wkStart(d):d.slice(0,7);
+  const periods=[];
+  if(mode==='week'){let s=wkStart(t0);for(let i=0;i<nWeeks;i++){periods.unshift(s);s=addDays(s,-7)}}
+  else{let y=+t0.slice(0,4),m=+t0.slice(5,7);for(let i=0;i<nMon;i++){periods.unshift(y+'-'+String(m).padStart(2,'0'));m--;if(m<1){m=12;y--}}}
+  const label=k=>mode==='week'?shortD(k)+'–'+shortD(addDays(k,6)):HMON[+k.slice(5)-1]+' '+k.slice(2,4);
+  const isCur=k=>k===keyOf(t0);
+  const grid={};ev.forEach(([n,d,c])=>{const k=keyOf(d);if(!periods.includes(k))return;(grid[n]||(grid[n]={}))[k]=(grid[n][k]||0)+c});
+  const rows=Object.keys(grid).filter(n=>names.includes(n)).map(n=>{const v=periods.map(k=>grid[n][k]||0),tot=v.reduce((a,b)=>a+b,0);return{n,v,tot,avg:Math.round(tot/periods.length*10)/10}}).sort((a,b)=>b.tot-a.tot);
+  const colTot=periods.map((_,i)=>rows.reduce((a,r)=>a+r.v[i],0));const grand=colTot.reduce((a,b)=>a+b,0);
+  const mx=Math.max(1,...rows.flatMap(r=>r.v));
+  const sel=who?rows.find(r=>r.n===who):null;
+  const chart=periods.map((k,i)=>({name:label(k)+(isCur(k)?' *':''),n:sel?sel.v[i]:colTot[i]}));
+  const sumOf=(pred)=>ev.filter(([n,d])=>names.includes(n)&&pred(d)).reduce((a,e)=>a+e[2],0);
+  const wk=wkStart(t0),pw=addDays(wk,-7),mo=t0.slice(0,7),pm=(()=>{let y=+mo.slice(0,4),m=+mo.slice(5)-1;if(m<1){m=12;y--}return y+'-'+String(m).padStart(2,'0')})();
+  const cards=[['השבוע',sumOf(d=>wkStart(d)===wk),'var(--c1)'],['שבוע שעבר',sumOf(d=>wkStart(d)===pw),'var(--c3)'],['החודש',sumOf(d=>d.slice(0,7)===mo),'var(--c2)'],['חודש שעבר',sumOf(d=>d.slice(0,7)===pm),'var(--c4)']];
+  const exp=async()=>setXm(await saveXlsx([{name:mode==='week'?'מעקב שבועי':'מעקב חודשי',aoa:[['בודקת',...periods.map(label),'סה״כ','ממוצע לתקופה'],...rows.map(r=>[r.n,...r.v,r.tot,r.avg]),['סה״כ צוות',...colTot,grand,Math.round(grand/periods.length*10)/10]]}],'מעקב-'+(mode==='week'?'שבועי':'חודשי')+'-'+today()+'.xlsx'));
+  const lab=({x,y,width,value})=>value?html`<text x=${x+width/2} y=${y-5} textAnchor="middle" fontWeight="700" fontSize="12" fill="var(--ink)">${value}</text>`:null;
+  const heat=v=>v?'color-mix(in srgb,var(--c1) '+Math.round(12+v/mx*55)+'%,var(--card))':'transparent';
+  return html`<div className="space-y-4">
+   <section className="card"><div className="grid gap-3" style=${{gridTemplateColumns:'repeat(auto-fill,minmax(150px,1fr))'}}>${cards.map(([l,v,k])=>html`<div key=${l} style=${{border:'1px solid var(--line)',borderTop:'4px solid '+k,borderRadius:8,padding:'10px 12px'}}><div className="text-sm" style=${{color:'var(--muted)'}}>${l}</div><div style=${{fontSize:28,fontWeight:800,lineHeight:1.2}}>${v}</div></div>`)}</div></section>
+   <section className="card"><div className="flex flex-wrap items-center gap-2 mb-3"><h2 className="font-bold ml-2">מעקב הספקים ${mode==='week'?'שבועי':'חודשי'}</h2>
+     ${[['week','שבועי'],['month','חודשי']].map(([k,l])=>html`<button key=${k} className="btn" aria-pressed=${mode===k} onClick=${()=>setMode(k)} style=${{padding:'4px 12px',background:mode===k?'var(--brand)':'var(--card)',color:mode===k?'var(--brandtxt)':'var(--ink)',fontWeight:mode===k?700:500}}>${l}</button>`)}
+     <label className="text-sm inline-flex items-center gap-1">תקופות: <select className="inp" style=${{padding:'3px 6px'}} value=${mode==='week'?nWeeks:nMon} onChange=${e=>mode==='week'?setNW(+e.target.value):setNM(+e.target.value)}>${(mode==='week'?[4,8,12,26]:[3,6,12]).map(n=>html`<option key=${n} value=${n}>${n} ${mode==='week'?'שבועות':'חודשים'}</option>`)}</select></label>
+     <label className="text-sm inline-flex items-center gap-1">גרף: <select className="inp" style=${{padding:'3px 6px'}} value=${who} onChange=${e=>setWho(e.target.value)}><option value="">כל הצוות</option>${rows.map(r=>html`<option key=${r.n}>${r.n}</option>`)}</select></label>
+     <button className="btn btn-p mr-auto" style=${{padding:'4px 12px'}} disabled=${!rows.length} onClick=${exp}>ייצוא לאקסל</button></div>
+    <p className="text-sm mb-2" style=${{color:'var(--muted)'}}>נספרים כל התיקים שנעשו (בדיקות ראשונות ושניות, תיקים ישנים, בדיקה לפי חודשים, הזנות ידניות, בדיקות שלישיות ועמודים מותאמים) לפי תאריך הביצוע. שבוע מתחיל ביום ראשון. הכוכבית (*) מסמנת את התקופה הנוכחית שעוד לא הסתיימה. ${xm}</p>
+    ${!rows.length?html`<div style=${{color:'var(--muted)',height:140}} className="flex items-center justify-center">אין נתונים בתקופה שנבחרה</div>`:html`
+     <div dir="ltr" style=${{height:260,direction:'ltr'}}><${R.ResponsiveContainer} width="100%" height="100%"><${R.BarChart} data=${chart} margin=${{top:22,right:8,left:-20,bottom:0}}><${R.CartesianGrid} stroke="var(--line)" vertical=${false}/><${R.XAxis} dataKey="name" tick=${tick} interval=${0}/><${R.YAxis} allowDecimals=${false} tick=${tick}/><${R.Bar} dataKey="n" fill=${sel?'var(--c3)':'var(--c1)'} radius=${[4,4,0,0]} isAnimationActive=${false}><${R.LabelList} dataKey="n" content=${lab}/></${R.Bar}></${R.BarChart}></${R.ResponsiveContainer}></div>
+     <div className="scroll mt-3"><table style=${{fontSize:13}}><thead><tr><th>בודקת</th>${periods.map(k=>html`<th key=${k} style=${{textAlign:'center',fontWeight:isCur(k)?800:500,color:isCur(k)?'var(--ink)':'var(--muted)'}}>${label(k)}${isCur(k)?' *':''}</th>`)}<th style=${{textAlign:'center'}}>סה״כ</th><th style=${{textAlign:'center'}}>ממוצע</th></tr></thead>
+      <tbody>${rows.map(r=>html`<tr key=${r.n}><td className="font-medium">${r.n}</td>${r.v.map((v,i)=>html`<td key=${i} style=${{textAlign:'center',background:heat(v)}}>${v||'·'}</td>`)}<td style=${{textAlign:'center',fontWeight:700}}>${r.tot}</td><td style=${{textAlign:'center'}}>${r.avg}</td></tr>`)}
+      <tr style=${{fontWeight:700}}><td>סה״כ צוות</td>${colTot.map((v,i)=>html`<td key=${i} style=${{textAlign:'center'}}>${v}</td>`)}<td style=${{textAlign:'center'}}>${grand}</td><td style=${{textAlign:'center'}}>${Math.round(grand/periods.length*10)/10}</td></tr></tbody></table></div>`}</section></div>`;
+}
 function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,months}){
   const[view,setView]=useState('graphs');
   const[attOpen,setAttOpen]=useState(false);const[impOpen,setImpOpen]=useState(false);
@@ -627,7 +692,7 @@ function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,month
     <div className="text-sm mt-2" style=${{color:'var(--muted)'}}>מוצג: ${range}. בחירת תאריך אחד (אותו תאריך בשני השדות) מציגה יום בודד. ${xm}</div></section>
     <section className="card" aria-label="סיכום התקדמות"><div className="flex flex-wrap items-baseline justify-between gap-2 mb-3"><h2 className="font-bold text-lg">סיכום התקדמות: ${range}</h2><div style=${{color:'var(--muted)'}}>סה״כ תיקים שנעשו: <b style=${{color:'var(--ink)',fontSize:22}}>${grand}</b></div></div>
      <div className="grid gap-3" style=${{gridTemplateColumns:'repeat(auto-fill,minmax(150px,1fr))'}}>${tiles.map((t,i)=>html`<div key=${i} style=${{border:'1px solid var(--line)',borderTop:'4px solid '+t.k,borderRadius:8,padding:'10px 12px',background:'var(--card)'}}><div className="text-sm" style=${{color:'var(--muted)'}}>${t.l}</div><div style=${{fontSize:28,fontWeight:800,lineHeight:1.2}}>${t.v}</div>${t.sub&&html`<div className="text-xs" style=${{color:'var(--muted)'}}>${t.sub}</div>`}</div>`)}</div></section>
-   <div role="tablist" aria-label="תצוגה" className="flex gap-2">${[['graphs','גרפים'],['tables','סיכום וטבלאות']].map(([k,l])=>html`<button key=${k} role="tab" aria-selected=${view===k} className="btn" onClick=${()=>setView(k)} style=${{background:view===k?'var(--brand)':'var(--card)',color:view===k?'var(--brandtxt)':'var(--ink)',fontWeight:view===k?700:500}}>${l}</button>`)}</div>
+   <div role="tablist" aria-label="תצוגה" className="flex gap-2">${[['graphs','גרפים'],['tables','סיכום וטבלאות'],['track','מעקב שבועי וחודשי']].map(([k,l])=>html`<button key=${k} role="tab" aria-selected=${view===k} className="btn" onClick=${()=>setView(k)} style=${{background:view===k?'var(--brand)':'var(--card)',color:view===k?'var(--brandtxt)':'var(--ink)',fontWeight:view===k?700:500}}>${l}</button>`)}</div>
    ${view==='graphs'&&html`<div className="space-y-4">
    <section className="card"><h2 className="font-bold mb-2">עבודה לפי בת: ${range}</h2>
     ${!data.length&&html`<div style=${{color:'var(--muted)',height:200}} className="flex items-center justify-center">אין תיקים בטווח שנבחר</div>`}
@@ -647,6 +712,7 @@ function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,month
    ${errChart('אחוזי טעויות לפי בת: מכלול ראשון (הבדיקות שלי + בדיקות שניות)',e1,'var(--bad)','תיק שהבודקת השנייה סימנה ״לא תקין״ נחשב טעות של הבודקת הראשונה.')}
    ${errChart('אחוזי טעויות לפי בת: מכלול שני (בדיקת תיקים ישנים + בדיקה לפי חודשים)',e2,'var(--c6)','תיק ״לא תקין״ בבדיקה שנייה נחשב טעות של הבודקת הראשונה. הכרעת הבדיקה השלישית: ״תקין״ = הבודקת השנייה צדקה והטעות נשארת, ״לא תקין״ = הבודקת השנייה לא צדקה והטעות מבוטלת.')}
    </div>`}
+   ${view==='track'&&html`<${Throughput} reqs=${reqs} olds=${olds} mrows=${mrows} man=${man} tAll=${tAll} prows=${prows} names=${names}/>`}
    ${view==='tables'&&html`<div className="space-y-4">
    <section className="card"><div className="flex items-center justify-between mb-3"><h2 className="font-bold">סיכום לפי בת (לפי בדיקה ראשונה)</h2><button className="btn btn-p" disabled=${!sum.length} onClick=${expSum}>ייצא סיכום לאקסל</button></div>
     <div className="scroll"><table><thead><tr><th>שם בודקת</th><th>תקינים</th><th>לא תקינים</th><th>טרם נבדקו</th><th>אחוז תקינים</th><th>אחוז טעויות</th>${ch('c3','בדיקות ישנות')}${ch('c4','מעבירה ישר')}${ch('c5','דרגה 12')}${ch('c6','בקשות לשינוי')}<th>סך תיקים</th></tr></thead>
@@ -706,7 +772,12 @@ function parseOld(ws){
     if(n.includes('הער')){cols.note=j;return}
     if(n.includes('תקין')||n.includes('סטטוס')){if(last==='second'||!('status' in cols))cols.status=j}})}
   else{['num','first','second','status','dest','note'].forEach((k,j)=>cols[k]=j);hi=A.length&&A[0][0]&&!/^\d+$/.test(A[0][0])?0:-1}
-  return{A,off,hi,cols};
+  const groups=[];
+  if(hi>=0){const r=ws['!ref']?XLSX.utils.decode_range(ws['!ref']):{s:{c:0}};const oc=r.s.c;
+    const gv=(ri,j)=>{if(ri<0)return'';let v=(A[ri]||[])[j]||'';if(v)return v;
+      for(const m of (ws['!merges']||[])){if(m.s.r<=off+ri&&off+ri<=m.e.r&&m.s.c<=oc+j&&oc+j<=m.e.c){return(A[m.s.r-off]||[])[m.s.c-oc]||''}}return''};
+    A[hi].forEach((_,j)=>groups[j]=[gv(hi-1,j),gv(hi-2,j)].filter(Boolean).join(' '))}
+  return{A,off,hi,cols,groups};
 }
 async function importOldFile(file,olds,onProg){
   try{
@@ -716,8 +787,10 @@ async function importOldFile(file,olds,onProg){
     const ds=dupScan(wb);const{A,hi,cols}=P;
     const fileHdr=(hi>=0?A[hi]:['מספר בקשה','בודקת ראשונה','בודקת שנייה','תקין / לא תקין','יעד','הערה']).map((h,j)=>h||('עמודה '+(j+1)));
     let M=Store.get().oldMeta,metaNew=false;
-    if(!M||!M.columns){M={columns:fileHdr,det:cols};metaNew=true}
-    const idx=metaNew?M.columns.map((_,j)=>j):M.columns.map(c=>fileHdr.indexOf(c));
+    if(!M||!M.columns){const E=extendMeta({columns:fileHdr,det:cols,groups:hdrGroups});M={columns:E.columns,det:E.det,canon:E.canon,groups:hdrGroups};metaNew=true}
+    else M=thirdMeta();
+    const used=new Set();
+    const idx=metaNew?M.columns.map((_,j)=>j<fileHdr.length?j:-1):M.columns.map(c=>{const k=fileHdr.findIndex((h,x)=>h===c&&!used.has(x));if(k>=0)used.add(k);return k});
     if(!metaNew&&idx.every(j=>j<0))return{msg:'אף עמודה בקובץ לא תואמת לכותרות שכבר קיימות בעמוד. כדי להגדיר כותרות חדשות יש להשתמש ב״מחיקת כל הנתונים בעמוד״ ואז לייבא שוב',sheets:null};
     const det=M.det||{};const cell=(r,j)=>(j!==undefined&&j>=0)?String(r[j]||'').trim():'';
     const numFile=det.num!==undefined?idx[det.num]:-1;
@@ -727,7 +800,7 @@ async function importOldFile(file,olds,onProg){
       items.push({id:safeId(n),data:{num:n,first:gv('first'),second:gv('second'),status:STATUS.includes(st)?st:'לא נבדק',dest:gv('dest'),note:gv('note'),cells,lockc:cells.map(c=>!!c),checked:false,checkedBy:'',checkedDate:'',ts:base+items.length}})});
     const sheets=ds.sheet?[ds.sheet]:null;
     if(!items.length)return{msg:'לא יובאו שורות חדשות ('+exist+' כבר קיימות, '+noNum+' בלי מספר)'+dupMsg(ds,dn),sheets};
-    if(metaNew){const ok=await Store.setDoc('config','oldmeta',{columns:M.columns,det:M.det,ts:base});if(!ok.ok)return{msg:'שמירת הכותרות נכשלה, נסי שוב',sheets:null}}
+    if(metaNew){const ok=await Store.setDoc('config','oldmeta',{columns:M.columns,det:M.det,canon:M.canon,groups:M.groups||[],ts:base});if(!ok.ok)return{msg:'שמירת הכותרות נכשלה, נסי שוב',sheets:null}}
     const res=await Store.bulk('old',items,n=>onProg&&onProg(n,items.length));
     return{msg:'יובאו '+res.added+' שורות'+(metaNew?'. כותרות העמוד נלקחו מהקובץ':'')+(exist?', '+exist+' כבר קיימות':'')+(noNum?', '+noNum+' בלי מספר':'')+dupMsg(ds,dn)+(res.failed?', נכשלו '+res.failed+' (אפשר לייבא שוב)':''),sheets};
   }catch(e){return{msg:'לא הצלחתי לקרוא את הקובץ. ודאי שזה קובץ אקסל (xlsx) תקין',sheets:null}}
@@ -750,9 +823,115 @@ async function importRequestsFile(file,reqs,me,onProg){
 /* ---- בדיקות שלישיות ---- */
 const THIRD_HEAD=['מספר בקשה','בודקת ראשונה','הכנסות','בודקת שנייה','הכנסות','תקין / לא תקין','בודקת שלישית','תקין / לא תקין','הערות'];
 const COLST=[['num','מס׳ בקשה',r=>r.num],['first','בודקת ראשונה',r=>r.first||'(ריק)'],['inc1','הכנסות (ראשונה)',r=>r.inc1||'(ריק)'],['second','בודקת שנייה',r=>r.second||'(ריק)'],['inc2','הכנסות (שנייה)',r=>r.inc2||'(ריק)'],['st2','תקין / לא תקין (שנייה)',r=>r.st2||'לא נבדק'],['third','בודקת שלישית',r=>r.third||'(ריק)'],['st3','תקין / לא תקין (שלישית)',r=>r.st3||'לא נבדק'],['note','הערות',r=>r.note||'(ריק)']];
-const THIRD_DEFAULT=['מספר בקשה','בודקת ראשונה','בודקת שנייה','תקין / לא תקין','הערות'];
-const THIRD_DEFAULT_DET={num:0,first:1,second:2,st2:3,note:4};
-function thirdMeta(){const m=(Store.get()||{}).thirdMeta;return m&&m.columns?m:{columns:THIRD_DEFAULT,det:THIRD_DEFAULT_DET}}
+/* עמודות קנוניות של בדיקה שלישית (לפי הקובץ של הצוות): מפתח, כותרת, קבוצה, משקל רוחב, צבע */
+const CANON=[
+ ['num','מזהה בקשה','',8,0],
+ ['chk2','בודקת מבקרת','בדיקה שנייה',8,1],
+ ['p1a','הכנסה ראשונית','הורה 1',6,2],['p1b','לתיקון (ממוצעת)','הורה 1',6,2],
+ ['p2a','הכנסה ראשונית','הורה 2',6,3],['p2b','לתיקון (ממוצעת)','הורה 2',6,3],
+ ['note2','הערה','בדיקה שנייה',9,1],
+ ['third','בודקת שלישית','פרטי בדיקה שלישית',9,7],
+ ['d3','תאריך בדיקה 3','פרטי בדיקה שלישית',6.5,7],
+ ['s2','תקין/לא תקין בדיקה 2','פרטי בדיקה שלישית',5.5,7],
+ ['ok1','נתוני הורה 1 תקינים?','שלב 1',5.5,4],['ok2','נתוני הורה 2 תקינים?','שלב 1',5.5,4],
+ ['fixS','תוקן בספיר','שלב 1',5,4],['n1','הערות','שלב 1',8,4],
+ ['fixO','תוקן בתפעולית','שלב 2',5,5],['n2','הערות','שלב 2',8,5],
+ ['rkU','עודכנה דרגה בספיר','שלב 3',5,6],['n3','הערות','שלב 3',8,6],
+ ['rb','דרגה לפני התיקון','עדכון סופי',5,8],['ra','דרגה לאחר התיקון','עדכון סופי',5,8],
+ ['st3','תוצאת בדיקה שלישית','תוצאה',7,8]];
+const CGV=['var(--brand)','var(--c5)','var(--c3)','var(--c4)','var(--c1)','var(--c2)','var(--c6)','var(--c7)','var(--c5)'];
+const CGX=['14233A','0E7490','1D4ED8','7C3AED','15803D','C2410C','BE185D','A16207','0F766E','5B6B7F'];
+const SITE_KEYS=['third','st3'];
+function matchCanon(cols,grp){
+  const c={};const g=j=>nk((grp&&grp[j])||'');const nn=cols.map(x=>nk(x).replace(/[:()]/g,''));
+  let third=false,lastN=null;const setk=(k,j)=>{if(c[k]===undefined)c[k]=j};
+  nn.forEach((n,j)=>{
+    if(!n)return;const G=g(j);const isNote=n==='הערה'||n==='הערות';
+    if(c.num===undefined&&(n.includes('מזהה')||n.includes('מספרבקשה'))){c.num=j;return}
+    if(n.includes('בודקת')&&n.includes('שלישית')){setk('third',j);third=true;return}
+    if(n.includes('מבקרת')){setk('chk2',j);return}
+    if(!third&&n.includes('ערך')&&n.includes('הכנסהחודשית')){
+      const init=n.includes('ראשוני');let p=(G.includes('הורה2')||n.includes('הורה2'))?2:(G.includes('הורה1')||n.includes('הורה1'))?1:0;
+      if(!p)p=init?(c.p1a===undefined?1:2):(c.p1b===undefined?1:2);
+      setk('p'+p+(init?'a':'b'),j);return}
+    if(!third&&isNote){c.note2=j;return}
+    if(third){
+      if(n.includes('תאריך')){setk('d3',j);return}
+      if(n.includes('האם')&&n.includes('הורה1')){setk('ok1',j);return}
+      if(n.includes('האם')&&n.includes('הורה2')){setk('ok2',j);return}
+      if(n.includes('תקין')&&(n.includes('בדיקה2')||n.includes('שנייה'))&&!n.includes('האם')){setk('s2',j);return}
+      if(n.includes('תוקןבספיר')){setk('fixS',j);lastN='n1';return}
+      if(n.includes('תוקןבתפעולית')){setk('fixO',j);lastN='n2';return}
+      if(n.includes('עודכנה')||n.includes('עדכוןדרגה')){setk('rkU',j);lastN='n3';return}
+      if(n.includes('דרגהלפני')){setk('rb',j);return}
+      if(n.includes('דרגהלאחר')){setk('ra',j);return}
+      if(isNote&&lastN){setk(lastN,j);lastN=null;return}}
+  });
+  return c;
+}
+/* משלים עמודות חסרות בסוף ומחשב את מיפוי העמודות */
+function extendMeta(m){
+  const columns=[...(m.columns||[])];const c=m.canon&&Object.keys(m.canon).length?{...m.canon}:matchCanon(columns,m.groups);
+  CANON.forEach(([k,l])=>{if(SITE_KEYS.includes(k)||c[k]!==undefined)return;columns.push(l);c[k]=columns.length-1});
+  const d={...(m.det||{})};
+  if(['p1a','p1b','p2a','p2b'].some(k=>m.canon?c[k]!==undefined:matchCanon(m.columns||[],m.groups)[k]!==undefined)){delete d.first;delete d.inc1;delete d.inc2;delete d.st1}
+  d.num=c.num;d.second=c.chk2;d.st2=c.s2;d.note=c.note2;if(c.third!==undefined)d.third=c.third;else delete d.third;
+  delete d.st3;
+  return{columns,det:d,canon:c,orig:(m.columns||[]).length};
+}
+let _tm=null,_tmSrc=undefined;
+function thirdMeta(){const m=(Store.get()||{}).thirdMeta;const src=m&&m.columns?m:null;if(_tm&&_tmSrc===src)return _tm;_tmSrc=src;_tm=extendMeta(src||{columns:[],det:{}});return _tm}
+/* ---- יצירת xlsx מעוצב בצבעי האתר (בלי ספריות חיצוניות) ---- */
+const _crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=_crcT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const u16=n=>[n&255,(n>>8)&255],u32=n=>[n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];
+  files.forEach(([name,txt])=>{const nb=enc.encode(name),d=enc.encode(txt),crc=crc32(d);
+    const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(d.length),...u32(d.length),...u16(nb.length),...u16(0)]);
+    parts.push(lh,nb,d);
+    cen.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(d.length),...u32(d.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nb);
+    off+=lh.length+nb.length+d.length});
+  const cl=cen.reduce((s,x)=>s+x.length,0);
+  const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cl),...u32(off),...u16(0)]);
+  return new Blob([...parts,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xe=s=>String(s==null?'':s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+/* sh: {name, groups:[{label,color,n}], heads:[{t,color}], widths:[], rows:[[...]] } */
+function styledXlsx(sh){
+  const nc=sh.heads.length,nr=sh.rows.length;
+  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'];
+  const fid={};const fillOf=h=>{if(fid[h]===undefined){fills.push('<fill><patternFill patternType="solid"><fgColor rgb="FF'+h+'"/><bgColor indexed="64"/></patternFill></fill>');fid[h]=fills.length-1}return fid[h]};
+  const xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top" wrapText="1" readingOrder="2"/></xf>'];
+  const xid={};const xf=(key,font,fill)=>{if(xid[key]===undefined){xfs.push('<xf numFmtId="0" fontId="'+font+'" fillId="'+fillOf(fill)+'" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+(font===1?'center':'right')+'" vertical="'+(font===1?'center':'top')+'" wrapText="1" readingOrder="2"/></xf>');xid[key]=xfs.length-1}return xid[key]};
+  const cell=(r,c,v,s)=>'<c r="'+colL(c)+r+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>';
+  let rowsX='';
+  const gcells=[];sh.groups.forEach(g=>{for(let i=0;i<g.n;i++)gcells.push([i===0?g.label:'',g.color])});
+  rowsX+='<row r="1" ht="24" customHeight="1">'+gcells.map(([t,col],c)=>cell(1,c,t,xf('h'+col,1,CGX[col]))).join('')+'</row>';
+  rowsX+='<row r="2" ht="44" customHeight="1">'+sh.heads.map((h,c)=>cell(2,c,h.t,xf('h'+h.color,1,CGX[h.color]))).join('')+'</row>';
+  sh.rows.forEach((row,i)=>{const alt=i%2?'EEF3F8':'FFFFFF';
+    rowsX+='<row r="'+(i+3)+'">'+row.map((v,c)=>{const s=String(v==null?'':v);
+      let st;if(s==='לא תקין')st=xf('bad',2,'FEE2E2');else if(s==='תקין')st=xf('ok',3,'DCFCE7');else st=xf('b'+alt,0,alt);
+      return cell(i+3,c,s,st)}).join('')+'</row>'});
+  const last=colL(nc-1);
+  const merges=[];let p=0;sh.groups.forEach(g=>{if(g.n>1)merges.push('<mergeCell ref="'+colL(p)+'1:'+colL(p+g.n-1)+'1"/>');p+=g.n});
+  const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane xSplit="1" ySplit="2" topLeftCell="B3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>'+sh.widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rowsX+'</sheetData><autoFilter ref="A2:'+last+(nr+2)+'"/>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.join('')+'</mergeCells>':'')+'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToHeight="0"/></worksheet>';
+  const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="10"/><color rgb="FF14233A"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF991B1B"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF166534"/><name val="Arial"/></font></fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFC9D3DE"/></left><right style="thin"><color rgb="FFC9D3DE"/></right><top style="thin"><color rgb="FFC9D3DE"/></top><bottom style="thin"><color rgb="FFC9D3DE"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const nm=xe(String(sh.name).replace(/[:\\\/?*\[\]]/g,' ').slice(0,30)||'גיליון');
+  return zipStore([
+   ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+   ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+   ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+nm+'" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+   ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+   ['xl/styles.xml',styles],['xl/worksheets/sheet1.xml',sheet]]);
+}
+async function saveBlob(blob,name){
+  try{const dl=window.claude&&await claude.use('downloads');
+    if(dl){await dl.save({filename:name,data:blob});return 'הקובץ מוכן לשמירה'}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();return 'הקובץ הורד';
+  }catch(e){return e&&e.code==='declined'?'':'הייצוא נכשל, נסי שוב'}
+}
 function thirdRows(olds,third){
   const M=thirdMeta(),det=M.det||{};
   const by=new Map(third.map(t=>[t.id,t]));const out=[];
@@ -789,11 +968,13 @@ async function importThirdFile(file,existing,onProg,assign){
     for(const nm of wb.SheetNames){const p=parseThird(wb.Sheets[nm]);if(p.cols.num!==undefined&&p.A.slice(p.hi+1).some(r=>String(r[p.cols.num]||'').trim())){P=p;break}}
     if(!P)return{msg:'לא נמצאו שורות עם מספר בקשה בקובץ',sheets:null};
     const ds=dupScan(wb);
-    const{A,off,hi,cols}=P;
+    const{A,off,hi,cols,groups:hdrGroups}=P;
     const fileHdr=(hi>=0?A[hi]:THIRD_HEAD).map((h,j)=>h||('עמודה '+(j+1)));
     let M=Store.get().thirdMeta,metaNew=false;
-    if(!M||!M.columns){M={columns:fileHdr,det:cols};metaNew=true}
-    const idx=metaNew?M.columns.map((_,j)=>j):M.columns.map(c=>fileHdr.indexOf(c));
+    if(!M||!M.columns){const E=extendMeta({columns:fileHdr,det:cols,groups:hdrGroups});M={columns:E.columns,det:E.det,canon:E.canon,groups:hdrGroups};metaNew=true}
+    else M=thirdMeta();
+    const used=new Set();
+    const idx=metaNew?M.columns.map((_,j)=>j<fileHdr.length?j:-1):M.columns.map(c=>{const k=fileHdr.findIndex((h,x)=>h===c&&!used.has(x));if(k>=0)used.add(k);return k});
     if(!metaNew&&idx.every(j=>j<0))return{msg:'אף עמודה בקובץ לא תואמת לכותרות שכבר קיימות בעמוד. כדי להגדיר כותרות חדשות יש להשתמש ב״מחיקת כל הנתונים בעמוד״ ואז לייבא שוב',sheets:null};
     const det=M.det||{};
     const cell=(r,j)=>j>=0&&j!==undefined?String(r[j]||'').trim():'';
@@ -810,7 +991,7 @@ async function importThirdFile(file,existing,onProg,assign){
     });
     let asg='';
     if(assign&&assign.length){const el=items.filter(it=>!it.data.third),ow=distribute(el.length,assign);el.forEach((it,i)=>{it.data.third=ow[i]});asg=tally(ow)}
-    if(metaNew&&items.length){const ok=await Store.setDoc('config','thirdmeta',{columns:M.columns,det:M.det,ts:base});if(!ok.ok)return{msg:'שמירת הכותרות נכשלה, נסי שוב',sheets:null}}
+    if(metaNew&&items.length){const ok=await Store.setDoc('config','thirdmeta',{columns:M.columns,det:M.det,canon:M.canon,groups:M.groups||[],ts:base});if(!ok.ok)return{msg:'שמירת הכותרות נכשלה, נסי שוב',sheets:null}}
     const res=items.length?await Store.bulk('third',items,n=>onProg&&onProg(n,items.length)):{added:0,failed:0};
     const sheets=[];if(ds.sheet)sheets.push(ds.sheet);
     if(existRows.length)sheets.push({name:'כבר קיימות בעמוד',aoa:[['מספר בקשה','שורות בקובץ'],...existRows]});
@@ -819,34 +1000,50 @@ async function importThirdFile(file,existing,onProg,assign){
   }catch(e){return{msg:'לא הצלחתי לקרוא את הקובץ. ודאי שזה קובץ אקסל (xlsx) תקין',sheets:null}}
 }
 function ThirdRow({r,i,me,names,save,saveCell,vis,M}){
-  const det=M.det||{};const[cp,setCp]=useState(false);const L=r.lock||{};
+  const det=M.det||{},cn=M.canon||{};const[cp,setCp]=useState(false);const L=r.lock||{};
   const opts=[...new Set([...names,r.third].filter(Boolean))];
-  const cellFor=j=>{
-    const v=(r.cells||[])[j]||'';
-    if(j===det.num)return html`<td key=${j} className="font-medium"><span className="inline-flex items-center gap-1">${v}<button type="button" aria-label=${'העתק את מספר הבקשה '+v} title="העתק מספר בקשה" onClick=${()=>{copy(v);setCp(true);setTimeout(()=>setCp(false),1500)}} style=${{border:0,background:'transparent',cursor:'pointer',color:cp?'var(--ok)':'var(--muted)',padding:2,display:'inline-flex'}}>${cp?html`<${CheckIco}/>`:html`<${CopyIco}/>`}</button></span></td>`;
+  const fmtDate=iso=>iso?iso.split('-').reverse().join('/'):'';
+  const cellFor=k=>{
+    if(k==='third')return html`<td key=${k}><select aria-label="בודקת שלישית" disabled=${!!L.third} className="inp" value=${r.third||''} onChange=${e=>save(r,{third:e.target.value})}><option value="">—</option>${opts.map(n=>html`<option key=${n}>${n}</option>`)}</select></td>`;
+    if(k==='st3')return html`<td key=${k}><select aria-label="תוצאת בדיקה שלישית" disabled=${!!L.st3} className="inp" value=${r.st3||'לא נבדק'} onChange=${e=>{const v=e.target.value;const p={st3:v,d3:v!=='לא נבדק'?today():'',...(v!=='לא נבדק'&&!r.third?{third:me}:{})};
+      if(cn.d3!==undefined&&v!=='לא נבדק'&&!(r.cells||[])[cn.d3]){const c=[...(r.cells||[])];c[cn.d3]=fmtDate(today());p.cells=c}save(r,p)}}>${ALL_STATUS.map(n=>html`<option key=${n}>${n}</option>`)}</select></td>`;
+    const j=cn[k];const v=(r.cells||[])[j]||'';
+    if(k==='num')return html`<td key=${k} className="font-medium"><span className="inline-flex items-center gap-1">${v}<button type="button" aria-label=${'העתק את מספר הבקשה '+v} title="העתק מספר בקשה" onClick=${()=>{copy(v);setCp(true);setTimeout(()=>setCp(false),1500)}} style=${{border:0,background:'transparent',cursor:'pointer',color:cp?'var(--ok)':'var(--muted)',padding:0,display:'inline-flex'}}>${cp?html`<${CheckIco}/>`:html`<${CopyIco}/>`}</button></span></td>`;
     const lk=(r.lockc||[])[j];
-    return html`<td key=${j}>${lk?html`<span>${v}</span>`:html`<input aria-label=${M.columns[j]} className="inp" style=${{minWidth:100}} defaultValue=${v} key=${r.id+j+'|'+v} onBlur=${e=>{if(e.target.value!==v)saveCell(r,j,e.target.value)}}/>`}</td>`};
-  return html`<tr><td>${i+1}</td>${vis.map(cellFor)}
-   <td><select aria-label="בודקת שלישית" disabled=${!!L.third} className="inp" value=${r.third||''} onChange=${e=>save(r,{third:e.target.value})}><option value="">—</option>${opts.map(n=>html`<option key=${n}>${n}</option>`)}</select></td>
-   <td><select aria-label="סטטוס בדיקה שלישית" disabled=${!!L.st3} className="inp" value=${r.st3||'לא נבדק'} onChange=${e=>{const v=e.target.value;save(r,{st3:v,d3:v!=='לא נבדק'?today():'',...(v!=='לא נבדק'&&!r.third?{third:me}:{})})}}>${ALL_STATUS.map(n=>html`<option key=${n}>${n}</option>`)}</select></td></tr>`;
+    if(lk){const chip=(v==='תקין'?'ok':v==='לא תקין'?'bad':'');return html`<td key=${k} title=${v}>${chip?html`<span className=${'chip t3chip '+chip}>${v}</span>`:html`<span className="t3v">${v}</span>`}</td>`}
+    return html`<td key=${k}><input aria-label=${M.columns[j]} title=${v} className="inp" defaultValue=${v} key=${r.id+k+'|'+v} onBlur=${e=>{if(e.target.value!==v)saveCell(r,j,e.target.value)}}/></td>`};
+  return html`<tr><td className="t3n">${i+1}</td>${vis.map(([k])=>cellFor(k))}</tr>`;
 }
 function ThirdPage({me,olds,third,names,isAdmin}){
-  const[q,setQ]=useState('');const[fl,setFl]=useState({});const[pop,setPop]=useState(null);const[msg,setMsg]=useState('');const[busy,setBusy]=useState(false);const[dup,setDup]=useState(null);const[lim,setLim]=useState(200);const[clr,setClr]=useState(false);
-  const M=thirdMeta(),det=M.det||{};
-  const hiddenIdx=new Set([det.third,det.st3].filter(x=>x!==undefined));
-  const vis=M.columns.map((_,j)=>j).filter(j=>!hiddenIdx.has(j));
-  const cols=[...vis.map(j=>['c'+j,M.columns[j],r=>String((r.cells||[])[j]||'')||'(ריק)']),['third','בודקת שלישית',r=>r.third||'(ריק)'],['st3','תקין / לא תקין (שלישית)',r=>r.st3||'לא נבדק']];
+  const[q,setQ]=useState('');const[fl,setFl]=useState({});const[pop,setPop]=useState(null);const[msg,setMsg]=useState('');const[busy,setBusy]=useState(false);const[dup,setDup]=useState(null);const[lim,setLim]=useState(300);const[clr,setClr]=useState(false);
+  const box=useRef(null);
+  const M=thirdMeta(),det=M.det||{},cn=M.canon||{};
+  const vis=CANON.filter(([k])=>SITE_KEYS.includes(k)||cn[k]!==undefined);
+  const cols=vis.map(([k,l])=>[k,l,k==='third'?(r=>r.third||'(ריק)'):k==='st3'?(r=>r.st3||'לא נבדק'):(r=>String((r.cells||[])[cn[k]]||'')||'(ריק)')]);
+  const grp=[];vis.forEach(v=>{const L=grp[grp.length-1];if(L&&L.g===v[2]&&L.c===v[4])L.n++;else grp.push({g:v[2],c:v[4],n:1})});
+  const totW=vis.reduce((s,v)=>s+v[3],0);
   const all=thirdRows(olds,third);
   const rows=all.filter(r=>(!q.trim()||String(r.num).includes(q.trim()))&&cols.every(([k,,g])=>!fl[k]||fl[k].includes(String(g(r)))));
   const active=Object.keys(fl).filter(k=>fl[k]);
   const valsOf=k=>{const g=cols.find(c=>c[0]===k)[2];return[...new Set(all.map(r=>String(g(r))))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}))};
-  const setCol=(k,v)=>{setLim(200);setFl(p=>{const n={...p};if(v)n[k]=v;else delete n[k];return n})};
+  const setCol=(k,v)=>{setLim(300);setFl(p=>{const n={...p};if(v)n[k]=v;else delete n[k];return n})};
   const openPop=(k,title,e)=>{const b=e.currentTarget.getBoundingClientRect();setPop({k,title,top:b.bottom+4,left:Math.max(8,Math.min(b.left,window.innerWidth-270))})};
   const save=(r,p)=>Store.setDoc('third',r.id,{num:r.num,src:r.src,first:r.first,second:r.second,st1:r.st1||'',st2:r.st2,inc1:r.inc1,inc2:r.inc2,third:r.third,st3:r.st3,note:r.note,...(r.src==='import'?{cells:r.cells,lockc:r.lockc}:{}),ts:r.ts||Date.now(),lock:r.lock||{},d3:r.d3||'',...p});
   const saveCell=(r,j,v)=>{const c=[...(r.cells||[])];c[j]=v;const f=Object.keys(det).find(k=>det[k]===j);save(r,{cells:c,...(f&&f!=='num'?{[f]:f==='st2'?ST(v):f==='st1'?(['תקין','לא תקין'].includes(v)?v:''):v}:{})})};
   const onFile=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;setBusy(true);setDup(null);setMsg('קורא את הקובץ…');
     const res=await importThirdFile(f,new Set(all.map(r=>String(r.num))),(n,t)=>setMsg('מייבאת… '+n+' מתוך '+t));setMsg(res.msg);setDup(res.sheets);setBusy(false)};
-  const exp=async()=>setMsg(await saveXlsx([{name:'בדיקות שלישיות',aoa:[[...vis.map(j=>M.columns[j]),'בודקת שלישית','תקין / לא תקין'],...all.map(r=>[...vis.map(j=>(r.cells||[])[j]||''),r.third,r.st3])]}],'בדיקות-שלישיות-'+today()+'.xlsx'));
+  /* ייצוא: כל העמודות, בצבעי האתר */
+  const exp=async()=>{
+    const rev={};Object.keys(cn).forEach(k=>rev[cn[k]]=k);const info=k=>CANON.find(c=>c[0]===k);
+    const n=M.columns.length;const heads=[],widths=[];
+    for(let j=0;j<n;j++){const k=rev[j],ci=k&&info(k);heads.push({t:M.columns[j],color:ci?ci[4]:9});widths.push(ci?Math.max(11,Math.round(ci[3]*2.2)):14)}
+    const extra=[];if(cn.third===undefined)extra.push(['third','בודקת שלישית']);extra.push(['st3','תוצאת בדיקה שלישית']);if(det.first===undefined)extra.push(['first','בודקת ראשונה (מבדיקה ישנה)']);
+    extra.forEach(([k,t])=>{const ci=info(k);heads.push({t,color:ci?ci[4]:9});widths.push(14)});
+    const body=all.map(r=>{const row=[];for(let j=0;j<n;j++){let v=(r.cells||[])[j]||'';if(j===cn.third)v=r.third||v;if(j===cn.d3&&!v&&r.d3)v=r.d3.split('-').reverse().join('/');row.push(v)}
+      extra.forEach(([k])=>row.push(k==='third'?r.third:k==='st3'?r.st3:r.first||''));return row});
+    const groups=[];heads.forEach((h,j)=>{const k=j<n?rev[j]:extra[j-n][0];const ci=k&&info(k);const lab=ci?(ci[2]||'מזהה'):'נתוני מקור נוספים';const col=ci?ci[4]:9;const L=groups[groups.length-1];if(L&&L.label===lab&&L.color===col)L.n++;else groups.push({label:lab,color:col,n:1})});
+    setMsg(await saveBlob(styledXlsx({name:'בדיקות שלישיות',groups,heads,widths,rows:body}),'בדיקות-שלישיות-'+today()+'.xlsx'));
+  };
   const expDup=async()=>setMsg(await saveXlsx(dup,'כפילויות-בדיקות-שלישיות-'+today()+'.xlsx'));
   const clearAll=async()=>{
     setClr(false);setBusy(true);setMsg('מוחק…');
@@ -856,18 +1053,24 @@ function ThirdPage({me,olds,third,names,isAdmin}){
     await Store.bulkDel('third',third.map(t=>t.id));
     await Store.delDoc('config','thirdmeta');
     setFl({});setBusy(false);setMsg('כל הנתונים והכותרות בעמוד נמחקו. הייבוא הבא יגדיר כותרות חדשות לפי הקובץ');};
+  const go=top=>{const b=box.current;if(b)b.scrollTo({top:top?0:b.scrollHeight,behavior:'smooth'})};
+  const hbtn=(k,t)=>html`<button type="button" aria-label=${'סינון '+t} title=${'סינון '+t} onClick=${e=>openPop(k,t,e)} style=${{border:'1px solid '+(fl[k]?'#fff':'rgba(255,255,255,.45)'),background:fl[k]?'rgba(255,255,255,.35)':'transparent',color:'inherit',borderRadius:4,padding:'1px 2px',cursor:'pointer',display:'inline-flex',verticalAlign:'middle',marginInlineStart:2}}><${FunnelIco}/></button>`;
   return html`<section className="card"><h2 className="font-bold mb-1">בדיקות שלישיות</h2>
-   <p className="text-sm mb-3" style=${{color:'var(--muted)'}}>כותרות העמוד נלקחות מקובץ האקסל שיובא. העמוד כולל גם תיקים מ״בדיקת תיקים ישנים״ שסטטוסם ״לא תקין״ (הם מתעדכנים אוטומטית).${isAdmin?' בייבוא, מספר בקשה שמופיע כמה פעמים בקובץ לא נקלט, ואפשר להוריד קובץ עם כל השורות הכפולות.':''}</p>
-   <div className="flex flex-wrap items-center gap-3 mb-1">
-    ${isAdmin&&html`<div className="flex flex-wrap gap-3"><label className="btn btn-p" style=${{opacity:busy?.5:1}}>ייבוא מאקסל<input type="file" accept=".xlsx,.xls,.csv" disabled=${busy} onChange=${onFile} style=${{display:'none'}}/></label>
-     <button className="btn" disabled=${!all.length} onClick=${exp}>ייצוא לאקסל</button>
-     ${clr?html`<span className="inline-flex items-center gap-2"><button className="btn" style=${{color:'var(--bad)'}} disabled=${busy} onClick=${clearAll}>אישור: מחיקת כל הנתונים והכותרות</button><button className="btn" onClick=${()=>setClr(false)}>ביטול</button></span>`:html`<button className="btn" disabled=${busy} onClick=${()=>setClr(true)}>מחיקת כל הנתונים בעמוד</button>`}</div>`}
-    <input aria-label="חיפוש לפי מספר בקשה" className="inp" placeholder="חיפוש מספר בקשה" value=${q} onChange=${e=>{setQ(e.target.value);setLim(200)}}/>
-    ${active.length>0&&html`<button className="btn" onClick=${()=>{setFl({});setLim(200)}}>נקה את כל הסינונים</button>`}</div>
-   <div role="status" className="text-sm mb-3 flex flex-wrap items-center gap-3" style=${{color:'var(--muted)',minHeight:20}}><span>${msg||('מוצגות '+Math.min(lim,rows.length)+' מתוך '+rows.length+' שורות')}</span>${dup&&html`<button className="btn" onClick=${expDup}>הורדת קובץ כפילויות</button>`}</div>
-   <div className="scroll"><table><thead><tr><th>#</th>${cols.map(([k,t])=>html`<th key=${k}><span className="inline-flex items-center gap-1">${t}<button type="button" aria-label=${'סינון '+t} title=${'סינון '+t} onClick=${e=>openPop(k,t,e)} style=${{border:'1px solid '+(fl[k]?'var(--c1)':'var(--line)'),background:fl[k]?'var(--c1)':'var(--card)',color:fl[k]?'var(--lbl)':'var(--muted)',borderRadius:6,padding:'2px 4px',cursor:'pointer',display:'inline-flex'}}><${FunnelIco}/></button></span></th>`)}</tr></thead>
-    <tbody>${rows.length?rows.slice(0,lim).map((r,i)=>html`<${ThirdRow} key=${r.id} r=${r} i=${i} me=${me} names=${names} save=${save} saveCell=${saveCell} vis=${vis} M=${M}/>`):html`<tr><td colSpan=${cols.length+1} style=${{color:'var(--muted)'}}>אין תיקים להצגה. אפשר לייבא קובץ אקסל, או שתיקים עם סטטוס ״לא תקין״ בבדיקת תיקים ישנים יופיעו כאן אוטומטית.</td></tr>`}</tbody></table></div>
-   ${rows.length>lim&&html`<div className="mt-3"><button className="btn" onClick=${()=>setLim(lim+200)}>הצג עוד</button></div>`}
+   <div className="flex flex-wrap items-center gap-2 mb-1">
+    ${isAdmin&&html`<div className="flex flex-wrap gap-2"><label className="btn btn-p" style=${{opacity:busy?.5:1,padding:'5px 12px'}}>ייבוא מאקסל<input type="file" accept=".xlsx,.xls,.csv" disabled=${busy} onChange=${onFile} style=${{display:'none'}}/></label>
+     <button className="btn" style=${{padding:'5px 12px'}} disabled=${!all.length} onClick=${exp}>ייצוא לאקסל (כל העמודות)</button>
+     ${clr?html`<span className="inline-flex items-center gap-2"><button className="btn" style=${{color:'var(--bad)',padding:'5px 12px'}} disabled=${busy} onClick=${clearAll}>אישור: מחיקת כל הנתונים והכותרות</button><button className="btn" style=${{padding:'5px 12px'}} onClick=${()=>setClr(false)}>ביטול</button></span>`:html`<button className="btn" style=${{padding:'5px 12px'}} disabled=${busy} onClick=${()=>setClr(true)}>מחיקת כל הנתונים בעמוד</button>`}</div>`}
+    <input aria-label="חיפוש לפי מספר בקשה" className="inp" style=${{padding:'4px 10px'}} placeholder="חיפוש מספר בקשה" value=${q} onChange=${e=>{setQ(e.target.value);setLim(300)}}/>
+    ${active.length>0&&html`<button className="btn" style=${{padding:'5px 12px'}} onClick=${()=>{setFl({});setLim(300)}}>נקה סינונים</button>`}
+    <span role="status" className="text-sm" style=${{color:'var(--muted)'}}>${msg||('מוצגות '+Math.min(lim,rows.length)+' מתוך '+rows.length+' שורות. בייבוא מוצגות רק העמודות שבטבלה, ובייצוא יוצאות כל העמודות')}</span>${dup&&html`<button className="btn" style=${{padding:'5px 12px'}} onClick=${expDup}>הורדת קובץ כפילויות</button>`}</div>
+   <div style=${{position:'relative'}}>
+    <div ref=${box} className="t3box" tabIndex="0" aria-label="טבלת בדיקות שלישיות"><table className="t3">
+     <colgroup><col style=${{width:'2%'}}/>${vis.map(v=>html`<col key=${v[0]} style=${{width:(v[3]/totW*98).toFixed(2)+'%'}}/>`)}</colgroup>
+     <thead><tr className="g"><th rowSpan="2" className="t3n" style=${{background:'var(--brand)',color:'#fff'}}>#</th>${grp.map((g,i)=>html`<th key=${i} colSpan=${g.n} style=${{background:CGV[g.c],color:'var(--lbl)'}}>${g.g}</th>`)}</tr>
+      <tr className="h">${cols.map(([k,t],i)=>html`<th key=${k} style=${{background:CGV[vis[i][4]],color:'var(--lbl)'}}><span>${t}</span>${hbtn(k,t)}</th>`)}</tr></thead>
+     <tbody>${rows.length?rows.slice(0,lim).map((r,i)=>html`<${ThirdRow} key=${r.id} r=${r} i=${i} me=${me} names=${names} save=${save} saveCell=${saveCell} vis=${vis} M=${M}/>`):html`<tr><td colSpan=${cols.length+1} style=${{color:'var(--muted)',padding:12}}>אין תיקים להצגה. אפשר לייבא קובץ אקסל, או שתיקים עם סטטוס ״לא תקין״ בבדיקת תיקים ישנים יופיעו כאן אוטומטית.</td></tr>`}</tbody></table></div>
+    <div className="t3nav"><button type="button" title="לתחילת הטבלה" aria-label="לתחילת הטבלה" onClick=${()=>go(true)}>↑</button><button type="button" title="לסוף הטבלה" aria-label="לסוף הטבלה" onClick=${()=>go(false)}>↓</button></div></div>
+   ${rows.length>lim&&html`<div className="mt-2"><button className="btn" style=${{padding:'5px 12px'}} onClick=${()=>setLim(lim+300)}>הצג עוד</button></div>`}
    ${pop&&html`<${ColFilter} title=${pop.title} vals=${valsOf(pop.k)} sel=${fl[pop.k]} pos=${pop} onChange=${v=>setCol(pop.k,v)} onClose=${()=>setPop(null)}/>`}</section>`;
 }
 
@@ -1097,13 +1300,13 @@ function App({user}){
      <div className="flex items-center gap-2"><${Logo} s=${34}/><${Brand} s=${22} he=${true}/></div>
      <div className="flex items-center gap-3 text-sm"><span><span className="dot ml-1" style=${{background:st[0]}}></span>${st[1]}</span><span>שלום, ${me}${admin?' (מנהל)':''}</span>
       <button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setProf(true)}>הפרופיל שלי</button><button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>sb.auth.signOut()}>התנתקות</button></div></div>
-    <${OnlineBar} pres=${pres} names=${names} meName=${me}/>
     <nav className="nav max-w-6xl mx-auto px-4 flex overflow-x-auto">${tabs.map(([k,l])=>html`<button key=${k} aria-current=${cur===k?'page':undefined} onClick=${()=>setPage(k)}>${l}</button>`)}</nav>
    </header>
-   <main className=${'max-w-6xl mx-auto p-4'+(needAtt?' locked':'')} aria-disabled=${needAtt?'true':undefined} inert=${needAtt?'':undefined}>${!canWrite&&html`<div className="card mb-4" style=${{color:'var(--q)',background:'var(--qbg)'}}>יש לך הרשאת צפייה בלבד, ולכן אי אפשר להוסיף או לערוך. בקשי מבעלת המערכת הרשאת Contributor.</div>`}${status==='loading'?html`<div className="card">טוען נתונים…</div>`:status==='error'?html`<div className="card" style=${{color:'var(--bad)'}}>אין גישה למסד הנתונים. ודאי שאת מחוברת ל-Claude ושהמערכת שותפה איתך, ואז רענני את הדף.</div>`:cur===1?html`<${MyChecks} me=${me} reqs=${todays} names=${names} day=${day} man=${man} att=${att} admin=${admin}/>`:cur===2?html`<${Second} me=${me} reqs=${todays} names=${names} day=${day}/>`:cur===3?html`<${OldFiles} me=${me} olds=${olds} names=${names} isAdmin=${admin}/>`:cur===6?html`<${MonthsPage} me=${me} isAdmin=${admin} names=${names} months=${months} mrows=${mrows} olds=${olds} third=${third}/>`:cur===5?html`<${ThirdPage} me=${me} olds=${olds} third=${third} names=${names} isAdmin=${admin}/>`:typeof cur==='string'?html`<${CustomPage} page=${pages.find(p=>'c:'+p.id===cur)} rows=${prows.filter(r=>r.pid===cur.slice(2))} isAdmin=${admin} me=${me} names=${names}/>`:cur===7&&admin?html`<${AccountsPage} names=${names} meId=${user.id}/>`:cur===4&&admin?html`<${Dashboard} reqs=${reqs} olds=${olds} names=${names} day=${day} man=${man} att=${att} third=${third} pages=${pages} prows=${prows} me=${me} mrows=${mrows} months=${months}/>`:null}</main>
+   <main className=${(cur===5?'max-w-none':'max-w-6xl')+' mx-auto p-4'+(needAtt?' locked':'')} aria-disabled=${needAtt?'true':undefined} inert=${needAtt?'':undefined}>${!canWrite&&html`<div className="card mb-4" style=${{color:'var(--q)',background:'var(--qbg)'}}>יש לך הרשאת צפייה בלבד, ולכן אי אפשר להוסיף או לערוך. בקשי מבעלת המערכת הרשאת Contributor.</div>`}${status==='loading'?html`<div className="card">טוען נתונים…</div>`:status==='error'?html`<div className="card" style=${{color:'var(--bad)'}}>אין גישה למסד הנתונים. ודאי שאת מחוברת ל-Claude ושהמערכת שותפה איתך, ואז רענני את הדף.</div>`:cur===1?html`<${MyChecks} me=${me} reqs=${todays} names=${names} day=${day} man=${man} att=${att} admin=${admin}/>`:cur===2?html`<${Second} me=${me} reqs=${todays} names=${names} day=${day}/>`:cur===3?html`<${OldFiles} me=${me} olds=${olds} names=${names} isAdmin=${admin}/>`:cur===6?html`<${MonthsPage} me=${me} isAdmin=${admin} names=${names} months=${months} mrows=${mrows} olds=${olds} third=${third}/>`:cur===5?html`<${ThirdPage} me=${me} olds=${olds} third=${third} names=${names} isAdmin=${admin}/>`:typeof cur==='string'?html`<${CustomPage} page=${pages.find(p=>'c:'+p.id===cur)} rows=${prows.filter(r=>r.pid===cur.slice(2))} isAdmin=${admin} me=${me} names=${names}/>`:cur===7&&admin?html`<${AccountsPage} names=${names} meId=${user.id}/>`:cur===4&&admin?html`<${Dashboard} reqs=${reqs} olds=${olds} names=${names} day=${day} man=${man} att=${att} third=${third} pages=${pages} prows=${prows} me=${me} mrows=${mrows} months=${months}/>`:null}</main>
    ${needAtt&&!attForce&&html`<div role="alertdialog" aria-modal="true" aria-label="לא עדכנת נוכחות" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.55)',zIndex:45}}><div className="card w-full max-w-sm text-center space-y-3"><h2 className="text-xl font-bold">לא עדכנת נוכחות</h2><p style=${{color:'var(--muted)'}}>כדי להתחיל לעבוד יש לעדכן שעת כניסה בנוכחות. עד אז הכפתורים והשדות במערכת חסומים.</p><button className="btn btn-p" onClick=${()=>setAttForce(true)}>עדכון נוכחות</button></div></div>`}
    ${needAtt&&attForce&&html`<${AttendanceDrawer} names=${names} att=${att} day=${day} focusName=${me} onClose=${()=>setAttForce(false)}/>`}
    ${prof&&html`<${ProfileModal} user=${user} me=${me} onClose=${()=>setProf(false)}/>`}
+   <${OnlineSide} pres=${pres} names=${names} meName=${me}/>
    <footer className="text-center text-sm py-6" style=${{color:'var(--muted)'}}>ExcelIt · אקסלית · פותח על ידי TNG</footer>
   </div>`;
 }
