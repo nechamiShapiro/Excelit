@@ -49,6 +49,7 @@ td{padding:8px;border-bottom:1px solid var(--line)}
 .t3 .inp{width:100%;padding:2px 3px;font-size:11.5px;border-radius:4px}
 .t3 select.inp{padding:1px 0;font-size:11px}
 .t3 .t3chip{font-size:10.5px;padding:0 6px}.t3n{text-align:center;color:var(--muted);width:2%}
+.t3 tr.t3done td{background:color-mix(in srgb,#8B5A3C 16%,var(--card))!important}.t3btn{border:1px solid #8B5A3C;background:var(--card);color:#8B5A3C;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:600;cursor:pointer}.t3done .t3btn{background:#8B5A3C;color:#fff}
 .t3nav{position:absolute;right:26px;bottom:26px;display:flex;flex-direction:column;gap:6px;z-index:5}
 .t3nav button{width:36px;height:36px;border-radius:50%;border:2px solid #fff;background:var(--brand);color:var(--brandtxt);font-size:20px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .t3nav button:hover{background:var(--c1);color:var(--lbl)}
@@ -149,13 +150,13 @@ function makeStore(){
       db.collection(COL).onSnapshot(sn=>{clearTimeout(timer);reqs=toList(sn);status='live';emit()},()=>{clearTimeout(timer);status='error';emit()});
     }catch(e){clearTimeout(timer);status='error';emit()}
   })();
-  api.add=async(num,first)=>{
+  api.add=async(num,first,opts)=>{
     if(!db)return{ok:false,reason:'err'};
     const n=String(num).trim();
     if(reqs.some(r=>r.num===n))return{ok:false,reason:'dup'};
     try{
       const ref=db.collection(COL).doc(safeId(n));
-      const cr=await ref.create({num:n,first,second:'',status:'לא נבדק',dest:'',note:'',date:today(),ts:Date.now()});
+      const cr=await ref.create({num:n,first,second:'',status:'לא נבדק',dest:'',note:'',date:today(),ts:Date.now(),...(opts&&opts.skip2?{skip2:true}:{})});
       if(!cr.created)return{ok:false,reason:'dup'};
       return{ok:true};
     }catch(e){return{ok:false,reason:'err'}}};
@@ -391,6 +392,9 @@ function MyChecks({me,reqs,names,day,man,att,admin}){
   const[attOpen,setAttOpen]=useState(false);
   const[num,setNum]=useState('');const[busy,setBusy]=useState(false);const[note,setNote]=useState(null);
   const mine=reqs.filter(r=>r.first===me).slice().reverse();
+  const[num2,setNum2]=useState('');const[busy2,setBusy2]=useState(false);const[note2,setNote2]=useState(null);
+  const save2=async()=>{const n=num2.trim();if(!n||busy2)return;setBusy2(true);const res=await Store.add(n,me,{skip2:true});setBusy2(false);
+    if(res.ok){setNum2('');setNote2({ok:true,t:'התיק '+n+' נרשם בהספק שלך להיום'})}else setNote2({ok:false,t:res.reason==='dup'?'מספר הבקשה '+n+' כבר קיים במערכת, ולכן לא נשמר':'השמירה נכשלה. בדקי את החיבור ונסי שוב'})};
   const LK='manual:'+me+':'+day;
   const myMan=man.find(m=>m.name===me&&m.date===day);
   const base=myMan||(()=>{try{return JSON.parse(localStorage.getItem(LK)||'null')}catch(e){return null}})()||{};
@@ -419,6 +423,10 @@ function MyChecks({me,reqs,names,day,man,att,admin}){
      <input aria-label="מספר בקשה" autoFocus className="inp flex-1" style=${{minWidth:200}} placeholder="מספר בקשה" value=${num} onChange=${e=>{setNum(e.target.value);setNote(null)}} onKeyDown=${e=>e.key==='Enter'&&save()}/>
      <button className="btn btn-p" disabled=${busy||!num.trim()} onClick=${save}>שמור</button></div>
     <div role="status" className="text-sm mt-2" style=${{minHeight:20,color:note?(note.ok?'var(--ok)':'var(--bad)'):'var(--muted)'}}>${note?note.t:'בודקת ראשונה: '+me+'. התאריך נקבע אוטומטית.'}</div></section>
+   <section className="card"><h2 className="font-bold mb-1">הוספת תיק להספק (בלי בדיקה שנייה)</h2>
+    <p className="text-sm mb-3" style=${{color:'var(--muted)'}}>נרשם מספר התיק, שמך והתאריך של היום אוטומטית. התיק נספר בהספק שלך, ולא עובר ללשונית ״בדיקות שניות״.</p>
+    <div className="flex flex-wrap items-center gap-3"><input aria-label="מספר תיק להספק" className="inp flex-1" style=${{minWidth:200}} placeholder="מספר תיק" value=${num2} onChange=${e=>{setNum2(e.target.value);setNote2(null)}} onKeyDown=${e=>e.key==='Enter'&&save2()}/><button className="btn btn-p" disabled=${busy2||!num2.trim()} onClick=${save2}>הוספה להספק</button></div>
+    <div role="status" className="text-sm mt-2" style=${{minHeight:20,color:note2?(note2.ok?'var(--ok)':'var(--bad)'):'var(--muted)'}}>${note2?note2.t:'בודקת: '+me+'. התאריך: '+fmtD(day)}</div></section>
    <section className="card"><h2 className="font-bold mb-1">כמויות ידניות להיום</h2>
     <p className="text-sm mb-3" style=${{color:'var(--muted)'}}>המספר שמוזן כאן מחליף את המספר הקודם (לא מתווסף אליו), ומשפיע על הסך הכולל ועל הגרפים בלבד. הוא לא מוסיף שורות לטבלה. שדה ריק נשאר כמו שהיה.</p>
     <div className="grid sm:grid-cols-3 gap-3">
@@ -584,7 +592,7 @@ function Throughput({reqs,olds,mrows,man,tAll,prows,names}){
   olds.forEach(r=>{if(r.checked)add(r.checkedBy,r.checkedDate,1)});
   mrows.forEach(r=>{if(r.checked)add(r.checkedBy,r.checkDate,1)});
   man.forEach(m=>add(m.name,m.date,(+m.direct||0)+(+m.g12||0)+(+m.change||0)));
-  tAll.forEach(r=>{if(r.st3&&r.st3!=='לא נבדק')add(r.third,r.d3,1)});
+  tAll.forEach(r=>{if(t3Checked(r))add(r.third,r.d3,1)});
   prows.forEach(r=>{if(r.checked)add(r.checkedBy,r.checkedDate,1)});
   const keyOf=d=>mode==='week'?wkStart(d):d.slice(0,7);
   const periods=[];
@@ -631,7 +639,7 @@ function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,month
   const inAny=d=>(!from&&!to)||inR(d);
   const ccnt=(p,u)=>prows.filter(r=>r.pid===p.id&&r.checked&&r.checkedBy===u&&inAny(r.checkedDate)).length;
   const msum=(u,k)=>fm.filter(m=>m.name===u).reduce((a,m)=>a+(+m[k]||0),0);
-  const data=asc(names.map(u=>{const a=fr.filter(r=>r.first===u).length,b=fr.filter(r=>r.second===u).length,c=fo.filter(r=>r.checkedBy===u).length+mrows.filter(r=>r.checked&&r.checkedBy===u&&inAny(r.checkDate)).length,d1=msum(u,'direct'),d2=msum(u,'g12'),d3=msum(u,'change');const t3=tAll.filter(r=>r.third===u&&r.st3&&r.st3!=='לא נבדק'&&inAny(r.d3)).length;const cx={};let ct=0;cpages.forEach(p=>{const v=ccnt(p,u);cx['p_'+p.id]=v;ct+=v});return{name:u,first:a,second:b,old:c,direct:d1,g12:d2,change:d3,t3,...cx,zero:0,total:a+b+c+d1+d2+d3+t3+ct}}).filter(d=>d.total>0),'total');
+  const data=asc(names.map(u=>{const a=fr.filter(r=>r.first===u).length,b=fr.filter(r=>r.second===u).length,c=fo.filter(r=>r.checkedBy===u).length+mrows.filter(r=>r.checked&&r.checkedBy===u&&inAny(r.checkDate)).length,d1=msum(u,'direct'),d2=msum(u,'g12'),d3=msum(u,'change');const t3=tAll.filter(r=>r.third===u&&t3Checked(r)&&inAny(r.d3)).length;const cx={};let ct=0;cpages.forEach(p=>{const v=ccnt(p,u);cx['p_'+p.id]=v;ct+=v});return{name:u,first:a,second:b,old:c,direct:d1,g12:d2,change:d3,t3,...cx,zero:0,total:a+b+c+d1+d2+d3+t3+ct}}).filter(d=>d.total>0),'total');
   const total=({x,y,width,index})=>html`<text x=${x+width/2} y=${y-6} textAnchor="middle" fontWeight="700" fontSize="14" fill="var(--ink)">${data[index].total}</text>`;
   const stat=list=>{const ok=list.filter(r=>r.status==='תקין').length,bad=list.filter(r=>r.status==='לא תקין').length;return{ok,bad,nc:list.length-ok-bad,total:list.length,p:pct(bad,ok)}};
   const mOf=(n,d)=>fm.filter(m=>m.name===n&&(!d||m.date===d)).reduce((a,m)=>a+(+m.direct||0)+(+m.g12||0)+(+m.change||0),0);
@@ -674,7 +682,7 @@ function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,month
   const tot=k=>data.reduce((a,x)=>a+(+x[k]||0),0);
   const oldC=fo.filter(r=>names.includes(r.checkedBy)).length,monC=mrows.filter(r=>r.checked&&names.includes(r.checkedBy)&&inAny(r.checkDate)).length;
   const prog=(d,t)=>t?'נבדקו '+d+' מתוך '+t+' ('+Math.round(d/t*100)+'%)':'';
-  const t3done=tAll.filter(r=>r.st3&&r.st3!=='לא נבדק').length;
+  const t3done=tAll.filter(t3Checked).length;
   const tiles=[{k:'var(--c1)',l:'בדיקות ראשונות',v:tot('first')},{k:'var(--c2)',l:'בדיקות שניות',v:tot('second')},
    {k:'var(--c3)',l:'תיקים ישנים',v:oldC,sub:prog(olds.filter(r=>r.checked).length,olds.length)},
    {k:'var(--c3)',l:'בדיקה לפי חודשים',v:monC,sub:prog(mrows.filter(r=>r.checked).length,mrows.length)},
@@ -832,16 +840,16 @@ const CANON=[
  ['note2','הערה','בדיקה שנייה',9,1],
  ['third','בודקת שלישית','פרטי בדיקה שלישית',9,7],
  ['d3','תאריך בדיקה 3','פרטי בדיקה שלישית',6.5,7],
- ['s2','תקין/לא תקין בדיקה 2','פרטי בדיקה שלישית',5.5,7],
+ ['s2','תקין/לא תקין בדיקה 2','שלב 1',5.5,4],
  ['ok1','נתוני הורה 1 תקינים?','שלב 1',5.5,4],['ok2','נתוני הורה 2 תקינים?','שלב 1',5.5,4],
  ['fixS','תוקן בספיר','שלב 1',5,4],['n1','הערות','שלב 1',8,4],
  ['fixO','תוקן בתפעולית','שלב 2',5,5],['n2','הערות','שלב 2',8,5],
  ['rkU','עודכנה דרגה בספיר','שלב 3',5,6],['n3','הערות','שלב 3',8,6],
- ['rb','דרגה לפני התיקון','עדכון סופי',5,8],['ra','דרגה לאחר התיקון','עדכון סופי',5,8],
- ['st3','תוצאת בדיקה שלישית','תוצאה',7,8]];
-const CGV=['var(--brand)','var(--c5)','var(--c3)','var(--c4)','var(--c1)','var(--c2)','var(--c6)','var(--c7)','var(--c5)'];
-const CGX=['14233A','0E7490','1D4ED8','7C3AED','15803D','C2410C','BE185D','A16207','0F766E','5B6B7F'];
-const SITE_KEYS=['third','st3'];
+ ['rb','דרגה לפני התיקון','עדכון סופי',5,8],['ra','דרגה לאחר התיקון','עדכון סופי',5,8]];
+const CGV=['var(--brand)','var(--c5)','var(--c3)','var(--c4)','var(--c1)','var(--c2)','var(--c6)','#8B5A3C','var(--c5)'];
+const CGX=['14233A','0E7490','1D4ED8','7C3AED','15803D','C2410C','BE185D','8B5A3C','0F766E','5B6B7F'];
+const SITE_KEYS=['third'];
+const t3Checked=r=>!!r.chk||(!!r.st3&&r.st3!=='לא נבדק');
 function matchCanon(cols,grp){
   const c={};const g=j=>nk((grp&&grp[j])||'');const nn=cols.map(x=>nk(x).replace(/[:()]/g,''));
   let third=false,lastN=null;const setk=(k,j)=>{if(c[k]===undefined)c[k]=j};
@@ -937,7 +945,7 @@ function thirdRows(olds,third){
   const by=new Map(third.map(t=>[t.id,t]));const out=[];
   const virt=r=>M.columns.map((_,j)=>j===det.num?r.num:j===det.first?r.first:j===det.second?r.second:j===det.st1?r.st1:j===det.st2?r.st2:j===det.note?r.note:j===det.inc1?r.inc1:j===det.inc2?r.inc2:'');
   const mk=(id,src,b,t)=>{
-    const r={id,src,num:b.num,first:b.first||'',second:b.second||'',st1:t.st1||'',st2:b.st2,inc1:t.inc1||'',inc2:t.inc2||'',third:t.third||'',st3:t.st3||'לא נבדק',note:t.note!=null?t.note:(b.note||''),ts:t.ts||b.ts||0,lock:t.lock||{},d3:t.d3||''};
+    const r={id,src,num:b.num,first:b.first||'',second:b.second||'',st1:t.st1||'',st2:b.st2,inc1:t.inc1||'',inc2:t.inc2||'',third:t.third||'',chk:!!t.chk,st3:t.st3||'לא נבדק',note:t.note!=null?t.note:(b.note||''),ts:t.ts||b.ts||0,lock:t.lock||{},d3:t.d3||''};
     if(src==='import'&&Array.isArray(t.cells)){r.cells=M.columns.map((_,j)=>String(t.cells[j]==null?'':t.cells[j]));r.lockc=t.lockc||[]}
     else{r.cells=virt(r);r.lockc=r.cells.map(()=>true)}
     return r};
@@ -1004,22 +1012,25 @@ function ThirdRow({r,i,me,names,save,saveCell,vis,M}){
   const opts=[...new Set([...names,r.third].filter(Boolean))];
   const fmtDate=iso=>iso?iso.split('-').reverse().join('/'):'';
   const cellFor=k=>{
-    if(k==='third')return html`<td key=${k}><select aria-label="בודקת שלישית" disabled=${!!L.third} className="inp" value=${r.third||''} onChange=${e=>save(r,{third:e.target.value})}><option value="">—</option>${opts.map(n=>html`<option key=${n}>${n}</option>`)}</select></td>`;
-    if(k==='st3')return html`<td key=${k}><select aria-label="תוצאת בדיקה שלישית" disabled=${!!L.st3} className="inp" value=${r.st3||'לא נבדק'} onChange=${e=>{const v=e.target.value;const p={st3:v,d3:v!=='לא נבדק'?today():'',...(v!=='לא נבדק'&&!r.third?{third:me}:{})};
-      if(cn.d3!==undefined&&v!=='לא נבדק'&&!(r.cells||[])[cn.d3]){const c=[...(r.cells||[])];c[cn.d3]=fmtDate(today());p.cells=c}save(r,p)}}>${ALL_STATUS.map(n=>html`<option key=${n}>${n}</option>`)}</select></td>`;
+    if(k==='third')return html`<td key=${k}><select aria-label="בודקת שלישית" className="inp" value=${r.third||''} onChange=${e=>save(r,{third:e.target.value})}><option value="">—</option>${opts.map(n=>html`<option key=${n}>${n}</option>`)}</select></td>`;
     const j=cn[k];const v=(r.cells||[])[j]||'';
     if(k==='num')return html`<td key=${k} className="font-medium"><span className="inline-flex items-center gap-1">${v}<button type="button" aria-label=${'העתק את מספר הבקשה '+v} title="העתק מספר בקשה" onClick=${()=>{copy(v);setCp(true);setTimeout(()=>setCp(false),1500)}} style=${{border:0,background:'transparent',cursor:'pointer',color:cp?'var(--ok)':'var(--muted)',padding:0,display:'inline-flex'}}>${cp?html`<${CheckIco}/>`:html`<${CopyIco}/>`}</button></span></td>`;
     const lk=(r.lockc||[])[j];
     if(lk){const chip=(v==='תקין'?'ok':v==='לא תקין'?'bad':'');return html`<td key=${k} title=${v}>${chip?html`<span className=${'chip t3chip '+chip}>${v}</span>`:html`<span className="t3v">${v}</span>`}</td>`}
     return html`<td key=${k}><input aria-label=${M.columns[j]} title=${v} className="inp" defaultValue=${v} key=${r.id+k+'|'+v} onBlur=${e=>{if(e.target.value!==v)saveCell(r,j,e.target.value)}}/></td>`};
-  return html`<tr><td className="t3n">${i+1}</td>${vis.map(([k])=>cellFor(k))}</tr>`;
+  const done=!!r.chk;
+  const mark=()=>{if(done){save(r,{chk:false,d3:''});return}
+    const p={chk:true,d3:today(),...(!r.third?{third:me}:{})};
+    if(cn.d3!==undefined){const c=[...(r.cells||[])];c[cn.d3]=fmtDate(today());p.cells=c}save(r,p)};
+  return html`<tr className=${done?'t3done':''}><td className="t3n">${i+1}</td>${vis.map(([k])=>cellFor(k))}<td style=${{textAlign:'center'}}><button type="button" className="t3btn" aria-pressed=${done} title=${done?'לחיצה לביטול סימון':'סימון כנבדק: התאריך יתמלא להיום'} onClick=${mark}>${done?'✓ נבדק':'נבדק'}</button></td></tr>`;
 }
 function ThirdPage({me,olds,third,names,isAdmin}){
   const[q,setQ]=useState('');const[fl,setFl]=useState({});const[pop,setPop]=useState(null);const[msg,setMsg]=useState('');const[busy,setBusy]=useState(false);const[dup,setDup]=useState(null);const[lim,setLim]=useState(300);const[clr,setClr]=useState(false);
   const box=useRef(null);
   const M=thirdMeta(),det=M.det||{},cn=M.canon||{};
   const vis=CANON.filter(([k])=>SITE_KEYS.includes(k)||cn[k]!==undefined);
-  const cols=vis.map(([k,l])=>[k,l,k==='third'?(r=>r.third||'(ריק)'):k==='st3'?(r=>r.st3||'לא נבדק'):(r=>String((r.cells||[])[cn[k]]||'')||'(ריק)')]);
+  const[alloc,setAlloc]=useState(false);const[al,setAl]=useState([{n:'',c:''}]);
+  const cols=vis.map(([k,l])=>[k,l,k==='third'?(r=>r.third||'(ריק)'):(r=>String((r.cells||[])[cn[k]]||'')||'(ריק)')]);
   const grp=[];vis.forEach(v=>{const L=grp[grp.length-1];if(L&&L.g===v[2]&&L.c===v[4])L.n++;else grp.push({g:v[2],c:v[4],n:1})});
   const totW=vis.reduce((s,v)=>s+v[3],0);
   const all=thirdRows(olds,third);
@@ -1028,7 +1039,8 @@ function ThirdPage({me,olds,third,names,isAdmin}){
   const valsOf=k=>{const g=cols.find(c=>c[0]===k)[2];return[...new Set(all.map(r=>String(g(r))))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}))};
   const setCol=(k,v)=>{setLim(300);setFl(p=>{const n={...p};if(v)n[k]=v;else delete n[k];return n})};
   const openPop=(k,title,e)=>{const b=e.currentTarget.getBoundingClientRect();setPop({k,title,top:b.bottom+4,left:Math.max(8,Math.min(b.left,window.innerWidth-270))})};
-  const save=(r,p)=>Store.setDoc('third',r.id,{num:r.num,src:r.src,first:r.first,second:r.second,st1:r.st1||'',st2:r.st2,inc1:r.inc1,inc2:r.inc2,third:r.third,st3:r.st3,note:r.note,...(r.src==='import'?{cells:r.cells,lockc:r.lockc}:{}),ts:r.ts||Date.now(),lock:r.lock||{},d3:r.d3||'',...p});
+  const docOf=(r,p)=>({num:r.num,src:r.src,first:r.first,second:r.second,st1:r.st1||'',st2:r.st2,inc1:r.inc1,inc2:r.inc2,third:r.third,st3:r.st3,chk:!!r.chk,note:r.note,...(r.src==='import'?{cells:r.cells,lockc:r.lockc}:{}),ts:r.ts||Date.now(),lock:r.lock||{},d3:r.d3||'',...p});
+  const save=(r,p)=>Store.setDoc('third',r.id,docOf(r,p));
   const saveCell=(r,j,v)=>{const c=[...(r.cells||[])];c[j]=v;const f=Object.keys(det).find(k=>det[k]===j);save(r,{cells:c,...(f&&f!=='num'?{[f]:f==='st2'?ST(v):f==='st1'?(['תקין','לא תקין'].includes(v)?v:''):v}:{})})};
   const onFile=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;setBusy(true);setDup(null);setMsg('קורא את הקובץ…');
     const res=await importThirdFile(f,new Set(all.map(r=>String(r.num))),(n,t)=>setMsg('מייבאת… '+n+' מתוך '+t));setMsg(res.msg);setDup(res.sheets);setBusy(false)};
@@ -1037,11 +1049,11 @@ function ThirdPage({me,olds,third,names,isAdmin}){
     const rev={};Object.keys(cn).forEach(k=>rev[cn[k]]=k);const info=k=>CANON.find(c=>c[0]===k);
     const n=M.columns.length;const heads=[],widths=[];
     for(let j=0;j<n;j++){const k=rev[j],ci=k&&info(k);heads.push({t:M.columns[j],color:ci?ci[4]:9});widths.push(ci?Math.max(11,Math.round(ci[3]*2.2)):14)}
-    const extra=[];if(cn.third===undefined)extra.push(['third','בודקת שלישית']);extra.push(['st3','תוצאת בדיקה שלישית']);if(det.first===undefined)extra.push(['first','בודקת ראשונה (מבדיקה ישנה)']);
-    extra.forEach(([k,t])=>{const ci=info(k);heads.push({t,color:ci?ci[4]:9});widths.push(14)});
+    const extra=[];if(cn.third===undefined)extra.push(['third','בודקת שלישית']);extra.push(['chk','נבדק (בדיקה שלישית)']);if(det.first===undefined)extra.push(['first','בודקת ראשונה (מבדיקה ישנה)']);
+    extra.forEach(([k,t])=>{const ci=info(k);heads.push({t,color:k==='chk'?7:ci?ci[4]:9});widths.push(14)});
     const body=all.map(r=>{const row=[];for(let j=0;j<n;j++){let v=(r.cells||[])[j]||'';if(j===cn.third)v=r.third||v;if(j===cn.d3&&!v&&r.d3)v=r.d3.split('-').reverse().join('/');row.push(v)}
-      extra.forEach(([k])=>row.push(k==='third'?r.third:k==='st3'?r.st3:r.first||''));return row});
-    const groups=[];heads.forEach((h,j)=>{const k=j<n?rev[j]:extra[j-n][0];const ci=k&&info(k);const lab=ci?(ci[2]||'מזהה'):'נתוני מקור נוספים';const col=ci?ci[4]:9;const L=groups[groups.length-1];if(L&&L.label===lab&&L.color===col)L.n++;else groups.push({label:lab,color:col,n:1})});
+      extra.forEach(([k])=>row.push(k==='third'?r.third:k==='chk'?(r.chk?'כן':''):r.first||''));return row});
+    const groups=[];heads.forEach((h,j)=>{const k=j<n?rev[j]:extra[j-n][0];const ci=k&&info(k);const lab=ci?(ci[2]||'מזהה'):(k==='chk'?'פרטי בדיקה שלישית':'נתוני מקור נוספים');const col=ci?ci[4]:(k==='chk'?7:9);const L=groups[groups.length-1];if(L&&L.label===lab&&L.color===col)L.n++;else groups.push({label:lab,color:col,n:1})});
     setMsg(await saveBlob(styledXlsx({name:'בדיקות שלישיות',groups,heads,widths,rows:body}),'בדיקות-שלישיות-'+today()+'.xlsx'));
   };
   const expDup=async()=>setMsg(await saveXlsx(dup,'כפילויות-בדיקות-שלישיות-'+today()+'.xlsx'));
@@ -1053,22 +1065,39 @@ function ThirdPage({me,olds,third,names,isAdmin}){
     await Store.bulkDel('third',third.map(t=>t.id));
     await Store.delDoc('config','thirdmeta');
     setFl({});setBusy(false);setMsg('כל הנתונים והכותרות בעמוד נמחקו. הייבוא הבא יגדיר כותרות חדשות לפי הקובץ');};
+  const unassigned=all.filter(r=>!r.third);
+  const doAlloc=async()=>{
+    const plan=al.map(x=>({n:x.n,c:parseInt(x.c,10)})).filter(x=>x.n&&x.c>0);
+    if(!plan.length){setMsg('יש לבחור שם בת וכמות תיקים (מספר חיובי)');return}
+    setBusy(true);const pool=unassigned.slice();const items=[];const short=[];const taken=new Set();
+    plan.forEach(({n,c})=>{let got=0;for(const r of pool){if(got>=c)break;if(taken.has(r.id))continue;if(r.second===n||r.first===n)continue;taken.add(r.id);items.push({id:r.id,data:docOf(r,{third:n})});got++}if(got<c)short.push(n+' ('+got+' מתוך '+c+')')});
+    if(!items.length){setBusy(false);setMsg('אין תיקים פנויים להקצאה');return}
+    setMsg('מקצה…');const res=await Store.bulk('third',items,n=>setMsg('מקצה… '+n+' מתוך '+items.length));
+    setBusy(false);setAlloc(false);setAl([{n:'',c:''}]);
+    setMsg('הוקצו '+res.added+' תיקים'+(short.length?'. לא היו מספיק תיקים פנויים עבור: '+short.join(', '):'')+(res.failed?'. נכשלו '+res.failed:''))};
   const go=top=>{const b=box.current;if(b)b.scrollTo({top:top?0:b.scrollHeight,behavior:'smooth'})};
   const hbtn=(k,t)=>html`<button type="button" aria-label=${'סינון '+t} title=${'סינון '+t} onClick=${e=>openPop(k,t,e)} style=${{border:'1px solid '+(fl[k]?'#fff':'rgba(255,255,255,.45)'),background:fl[k]?'rgba(255,255,255,.35)':'transparent',color:'inherit',borderRadius:4,padding:'1px 2px',cursor:'pointer',display:'inline-flex',verticalAlign:'middle',marginInlineStart:2}}><${FunnelIco}/></button>`;
   return html`<section className="card"><h2 className="font-bold mb-1">בדיקות שלישיות</h2>
    <div className="flex flex-wrap items-center gap-2 mb-1">
     ${isAdmin&&html`<div className="flex flex-wrap gap-2"><label className="btn btn-p" style=${{opacity:busy?.5:1,padding:'5px 12px'}}>ייבוא מאקסל<input type="file" accept=".xlsx,.xls,.csv" disabled=${busy} onChange=${onFile} style=${{display:'none'}}/></label>
+     <button className="btn" style=${{padding:'5px 12px',background:alloc?'#8B5A3C':undefined,color:alloc?'#fff':undefined}} onClick=${()=>setAlloc(a=>!a)}>הקצאת תיקים</button>
      <button className="btn" style=${{padding:'5px 12px'}} disabled=${!all.length} onClick=${exp}>ייצוא לאקסל (כל העמודות)</button>
      ${clr?html`<span className="inline-flex items-center gap-2"><button className="btn" style=${{color:'var(--bad)',padding:'5px 12px'}} disabled=${busy} onClick=${clearAll}>אישור: מחיקת כל הנתונים והכותרות</button><button className="btn" style=${{padding:'5px 12px'}} onClick=${()=>setClr(false)}>ביטול</button></span>`:html`<button className="btn" style=${{padding:'5px 12px'}} disabled=${busy} onClick=${()=>setClr(true)}>מחיקת כל הנתונים בעמוד</button>`}</div>`}
     <input aria-label="חיפוש לפי מספר בקשה" className="inp" style=${{padding:'4px 10px'}} placeholder="חיפוש מספר בקשה" value=${q} onChange=${e=>{setQ(e.target.value);setLim(300)}}/>
     ${active.length>0&&html`<button className="btn" style=${{padding:'5px 12px'}} onClick=${()=>{setFl({});setLim(300)}}>נקה סינונים</button>`}
     <span role="status" className="text-sm" style=${{color:'var(--muted)'}}>${msg||('מוצגות '+Math.min(lim,rows.length)+' מתוך '+rows.length+' שורות. בייבוא מוצגות רק העמודות שבטבלה, ובייצוא יוצאות כל העמודות')}</span>${dup&&html`<button className="btn" style=${{padding:'5px 12px'}} onClick=${expDup}>הורדת קובץ כפילויות</button>`}</div>
+   ${isAdmin&&alloc&&html`<div className="mb-2 p-3" style=${{border:'2px solid #8B5A3C',borderRadius:10}}><div className="font-bold mb-1">הקצאת תיקים לבדיקה שלישית</div>
+     <div className="text-sm mb-2" style=${{color:'var(--muted)'}}>תיקים פנויים (בלי בודקת שלישית): <b>${unassigned.length}</b>. ההקצאה ממלאת את עמודת ״בודקת שלישית״ רק בשורות ריקות, לא נוגעת בתיקים שכבר הוקצו, ולא נותנת לבת תיק שהיא עצמה בדקה בבדיקה הראשונה או השנייה.</div>
+     ${al.map((x,i)=>html`<div key=${i} className="flex flex-wrap items-center gap-2 mb-2"><select aria-label="שם בת" className="inp" value=${x.n} onChange=${e=>setAl(al.map((y,k)=>k===i?{...y,n:e.target.value}:y))}><option value="">בחרי בת</option>${names.map(n=>html`<option key=${n}>${n}</option>`)}</select>
+      <input aria-label="כמות תיקים" inputMode="numeric" className="inp" style=${{width:110}} placeholder="כמות תיקים" value=${x.c} onChange=${e=>setAl(al.map((y,k)=>k===i?{...y,c:e.target.value.replace(/\D/g,'')}:y))}/>
+      ${al.length>1&&html`<button className="btn" style=${{padding:'4px 10px'}} onClick=${()=>setAl(al.filter((_,k)=>k!==i))} aria-label="הסרת שורה">✕</button>`}</div>`)}
+     <div className="flex flex-wrap gap-2"><button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setAl([...al,{n:'',c:''}])}>+ בת נוספת</button><button className="btn btn-p" style=${{padding:'4px 14px'}} disabled=${busy} onClick=${doAlloc}>הקצי</button><button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setAlloc(false)}>סגירה</button></div></div>`}
    <div style=${{position:'relative'}}>
     <div ref=${box} className="t3box" tabIndex="0" aria-label="טבלת בדיקות שלישיות"><table className="t3">
-     <colgroup><col style=${{width:'2%'}}/>${vis.map(v=>html`<col key=${v[0]} style=${{width:(v[3]/totW*98).toFixed(2)+'%'}}/>`)}</colgroup>
-     <thead><tr className="g"><th rowSpan="2" className="t3n" style=${{background:'var(--brand)',color:'#fff'}}>#</th>${grp.map((g,i)=>html`<th key=${i} colSpan=${g.n} style=${{background:CGV[g.c],color:'var(--lbl)'}}>${g.g}</th>`)}</tr>
+     <colgroup><col style=${{width:'2%'}}/>${vis.map(v=>html`<col key=${v[0]} style=${{width:(v[3]/totW*93).toFixed(2)+'%'}}/>`)}<col style=${{width:'5%'}}/></colgroup>
+     <thead><tr className="g"><th rowSpan="2" className="t3n" style=${{background:'var(--brand)',color:'#fff'}}>#</th>${grp.map((g,i)=>html`<th key=${i} colSpan=${g.n} style=${{background:CGV[g.c],color:'var(--lbl)'}}>${g.g}</th>`)}<th rowSpan="2" style=${{background:'#8B5A3C',color:'#fff'}}>נבדק</th></tr>
       <tr className="h">${cols.map(([k,t],i)=>html`<th key=${k} style=${{background:CGV[vis[i][4]],color:'var(--lbl)'}}><span>${t}</span>${hbtn(k,t)}</th>`)}</tr></thead>
-     <tbody>${rows.length?rows.slice(0,lim).map((r,i)=>html`<${ThirdRow} key=${r.id} r=${r} i=${i} me=${me} names=${names} save=${save} saveCell=${saveCell} vis=${vis} M=${M}/>`):html`<tr><td colSpan=${cols.length+1} style=${{color:'var(--muted)',padding:12}}>אין תיקים להצגה. אפשר לייבא קובץ אקסל, או שתיקים עם סטטוס ״לא תקין״ בבדיקת תיקים ישנים יופיעו כאן אוטומטית.</td></tr>`}</tbody></table></div>
+     <tbody>${rows.length?rows.slice(0,lim).map((r,i)=>html`<${ThirdRow} key=${r.id} r=${r} i=${i} me=${me} names=${names} save=${save} saveCell=${saveCell} vis=${vis} M=${M}/>`):html`<tr><td colSpan=${cols.length+2} style=${{color:'var(--muted)',padding:12}}>אין תיקים להצגה. אפשר לייבא קובץ אקסל, או שתיקים עם סטטוס ״לא תקין״ בבדיקת תיקים ישנים יופיעו כאן אוטומטית.</td></tr>`}</tbody></table></div>
     <div className="t3nav"><button type="button" title="לתחילת הטבלה" aria-label="לתחילת הטבלה" onClick=${()=>go(true)}>↑</button><button type="button" title="לסוף הטבלה" aria-label="לסוף הטבלה" onClick=${()=>go(false)}>↓</button></div></div>
    ${rows.length>lim&&html`<div className="mt-2"><button className="btn" style=${{padding:'5px 12px'}} onClick=${()=>setLim(lim+300)}>הצג עוד</button></div>`}
    ${pop&&html`<${ColFilter} title=${pop.title} vals=${valsOf(pop.k)} sel=${fl[pop.k]} pos=${pop} onChange=${v=>setCol(pop.k,v)} onClose=${()=>setPop(null)}/>`}</section>`;
@@ -1302,7 +1331,7 @@ function App({user}){
       <button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setProf(true)}>הפרופיל שלי</button><button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>sb.auth.signOut()}>התנתקות</button></div></div>
     <nav className="nav max-w-6xl mx-auto px-4 flex overflow-x-auto">${tabs.map(([k,l])=>html`<button key=${k} aria-current=${cur===k?'page':undefined} onClick=${()=>setPage(k)}>${l}</button>`)}</nav>
    </header>
-   <main className=${(cur===5?'max-w-none':'max-w-6xl')+' mx-auto p-4'+(needAtt?' locked':'')} aria-disabled=${needAtt?'true':undefined} inert=${needAtt?'':undefined}>${!canWrite&&html`<div className="card mb-4" style=${{color:'var(--q)',background:'var(--qbg)'}}>יש לך הרשאת צפייה בלבד, ולכן אי אפשר להוסיף או לערוך. בקשי מבעלת המערכת הרשאת Contributor.</div>`}${status==='loading'?html`<div className="card">טוען נתונים…</div>`:status==='error'?html`<div className="card" style=${{color:'var(--bad)'}}>אין גישה למסד הנתונים. ודאי שאת מחוברת ל-Claude ושהמערכת שותפה איתך, ואז רענני את הדף.</div>`:cur===1?html`<${MyChecks} me=${me} reqs=${todays} names=${names} day=${day} man=${man} att=${att} admin=${admin}/>`:cur===2?html`<${Second} me=${me} reqs=${todays} names=${names} day=${day}/>`:cur===3?html`<${OldFiles} me=${me} olds=${olds} names=${names} isAdmin=${admin}/>`:cur===6?html`<${MonthsPage} me=${me} isAdmin=${admin} names=${names} months=${months} mrows=${mrows} olds=${olds} third=${third}/>`:cur===5?html`<${ThirdPage} me=${me} olds=${olds} third=${third} names=${names} isAdmin=${admin}/>`:typeof cur==='string'?html`<${CustomPage} page=${pages.find(p=>'c:'+p.id===cur)} rows=${prows.filter(r=>r.pid===cur.slice(2))} isAdmin=${admin} me=${me} names=${names}/>`:cur===7&&admin?html`<${AccountsPage} names=${names} meId=${user.id}/>`:cur===4&&admin?html`<${Dashboard} reqs=${reqs} olds=${olds} names=${names} day=${day} man=${man} att=${att} third=${third} pages=${pages} prows=${prows} me=${me} mrows=${mrows} months=${months}/>`:null}</main>
+   <main className=${(cur===5?'max-w-none':'max-w-6xl')+' mx-auto p-4'+(needAtt?' locked':'')} aria-disabled=${needAtt?'true':undefined} inert=${needAtt?'':undefined}>${!canWrite&&html`<div className="card mb-4" style=${{color:'var(--q)',background:'var(--qbg)'}}>יש לך הרשאת צפייה בלבד, ולכן אי אפשר להוסיף או לערוך. בקשי מבעלת המערכת הרשאת Contributor.</div>`}${status==='loading'?html`<div className="card">טוען נתונים…</div>`:status==='error'?html`<div className="card" style=${{color:'var(--bad)'}}>אין גישה למסד הנתונים. ודאי שאת מחוברת ל-Claude ושהמערכת שותפה איתך, ואז רענני את הדף.</div>`:cur===1?html`<${MyChecks} me=${me} reqs=${todays} names=${names} day=${day} man=${man} att=${att} admin=${admin}/>`:cur===2?html`<${Second} me=${me} reqs=${todays.filter(r=>!r.skip2)} names=${names} day=${day}/>`:cur===3?html`<${OldFiles} me=${me} olds=${olds} names=${names} isAdmin=${admin}/>`:cur===6?html`<${MonthsPage} me=${me} isAdmin=${admin} names=${names} months=${months} mrows=${mrows} olds=${olds} third=${third}/>`:cur===5?html`<${ThirdPage} me=${me} olds=${olds} third=${third} names=${names} isAdmin=${admin}/>`:typeof cur==='string'?html`<${CustomPage} page=${pages.find(p=>'c:'+p.id===cur)} rows=${prows.filter(r=>r.pid===cur.slice(2))} isAdmin=${admin} me=${me} names=${names}/>`:cur===7&&admin?html`<${AccountsPage} names=${names} meId=${user.id}/>`:cur===4&&admin?html`<${Dashboard} reqs=${reqs} olds=${olds} names=${names} day=${day} man=${man} att=${att} third=${third} pages=${pages} prows=${prows} me=${me} mrows=${mrows} months=${months}/>`:null}</main>
    ${needAtt&&!attForce&&html`<div role="alertdialog" aria-modal="true" aria-label="לא עדכנת נוכחות" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.55)',zIndex:45}}><div className="card w-full max-w-sm text-center space-y-3"><h2 className="text-xl font-bold">לא עדכנת נוכחות</h2><p style=${{color:'var(--muted)'}}>כדי להתחיל לעבוד יש לעדכן שעת כניסה בנוכחות. עד אז הכפתורים והשדות במערכת חסומים.</p><button className="btn btn-p" onClick=${()=>setAttForce(true)}>עדכון נוכחות</button></div></div>`}
    ${needAtt&&attForce&&html`<${AttendanceDrawer} names=${names} att=${att} day=${day} focusName=${me} onClose=${()=>setAttForce(false)}/>`}
    ${prof&&html`<${ProfileModal} user=${user} me=${me} onClose=${()=>setProf(false)}/>`}
