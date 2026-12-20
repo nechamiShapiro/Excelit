@@ -415,7 +415,7 @@ function MyChecks({me,reqs,names,day,man,att,admin}){
   const myCases=(base.cases||[]).slice().reverse();
   const writeMan=async(next)=>{const r=await Store.saveManual(me,day,next);try{localStorage.setItem(LK,JSON.stringify(next))}catch(e){}return r};
   const addCase=async()=>{const n=cnum.trim();if(!n||!ccat||cbusy)return;
-    if(man.some(m=>(m.cases||[]).some(c=>c.num===n))){setCnote({ok:false,t:'מספר התיק '+n+' כבר נרשם במערכת, ולכן לא נשמר'});return}
+    if(man.some(m=>m.date===day&&(m.cases||[]).some(c=>c.num===n))){setCnote({ok:false,t:'התיק '+n+' כבר נרשם היום, ולכן לא נשמר. תיק שחזר ביום אחר אפשר להוסיף שוב'});return}
     setCbusy(true);const next={direct:+base.direct||0,g12:+base.g12||0,change:+base.change||0,cases:[...(base.cases||[]),{num:n,cat:ccat,ts:Date.now(),at:new Date().getHours()+':'+String(new Date().getMinutes()).padStart(2,'0')}]};next[ccat]+=1;
     const r=await writeMan(next);setCbusy(false);
     if(r.ok){setCnum('');setCnote({ok:true,t:'התיק '+n+' נרשם בקטגוריה ״'+catName(ccat)+'״ ונספר בהספק שלך'})}else setCnote({ok:false,t:'השמירה נכשלה, נסי שוב'})};
@@ -447,7 +447,7 @@ function MyChecks({me,reqs,names,day,man,att,admin}){
    <section className="card"><h2 className="font-bold mb-1">הוספת תיק לפי קטגוריה</h2>
     <p className="text-sm mb-3" style=${{color:'var(--muted)'}}>בוחרים קטגוריה, ואז אפשר לעבוד בשתי דרכים, תמיד זמינות: (1) העלאה מאקסל, שמעדכנת מיד את התיקים ואת הכמויות, או (2) הזנת תיק תיק (שמך והתאריך נרשמים אוטומטית). התיקים נספרים בהספק ובסיכומים ולא עוברים ל״בדיקות שניות״.</p>
     <div className="flex flex-wrap items-center gap-3 mb-3">${CATS.map(([k,l,c])=>html`<button key=${k} type="button" className="btn" aria-pressed=${ccat===k} onClick=${()=>{setCcat(k);setCnote(null)}} style=${{borderColor:c,borderWidth:2,background:ccat===k?c:'var(--card)',color:ccat===k?'#fff':'var(--ink)',fontWeight:600}}>${l}</button>`)}</div>
-    <div className="mb-3 p-3" style=${{border:'1px dashed var(--line)',borderRadius:8}}><div className="font-medium mb-1">1. העלאה מאקסל</div><label className="btn btn-p inline-block" style=${{opacity:ubusy?.5:1,cursor:'pointer'}}>${ubusy?'מעלה…':'בחירת קובץ אקסל'}<input type="file" accept=".xlsx,.xls,.csv" disabled=${ubusy} onChange=${onUp} style=${{display:'none'}}/></label><span className="text-sm mr-2" style=${{color:'var(--muted)'}}>עמודות: מספר סידורי, מזהה בקשה, יעד, זמן העברה, שם מלא. תיקים שכבר קיימים לא נכנסים פעמיים.</span></div>
+    <div className="mb-3 p-3" style=${{border:'1px dashed var(--line)',borderRadius:8}}><div className="font-medium mb-1">1. העלאה מאקסל</div><label className="btn btn-p inline-block" style=${{opacity:ubusy?.5:1,cursor:'pointer'}}>${ubusy?'מעלה…':'בחירת קובץ אקסל'}<input type="file" accept=".xlsx,.xls,.csv" disabled=${ubusy} onChange=${onUp} style=${{display:'none'}}/></label><span className="text-sm mr-2" style=${{color:'var(--muted)'}}>עמודות: מספר סידורי, מזהה בקשה, יעד, זמן העברה, שם מלא. אותו תיק לא נכנס פעמיים באותו יום, אבל תיק שחזר ביום אחר נספר שוב.</span></div>
     <div className="font-medium mb-1">2. הזנת תיק תיק</div>
     <div className="flex flex-wrap items-center gap-3"><input aria-label="מספר תיק" className="inp flex-1" style=${{minWidth:200}} placeholder="מספר תיק" value=${cnum} onChange=${e=>{setCnum(e.target.value);setCnote(null)}} onKeyDown=${e=>e.key==='Enter'&&addCase()}/><button className="btn btn-p" disabled=${cbusy||!cnum.trim()||!ccat} onClick=${addCase}>הוספה</button></div>
     <div role="status" className="text-sm mt-2" style=${{minHeight:20,color:cnote?(cnote.ok?'var(--ok)':'var(--bad)'):'var(--muted)'}}>${cnote?cnote.t:(ccat?'':'בחרי קטגוריה. ')+'בודקת: '+me+' · תאריך: '+fmtD(day)}</div>
@@ -674,12 +674,12 @@ async function importCases(file,cat,me,names,man,onMsg){
   let wb;try{wb=await readWb(file)}catch(e){return{ok:false,t:'לא הצלחתי לקרוא את הקובץ. ודאי שזה קובץ אקסל תקין'}}
   const rows=parseCatSheet(wb.Sheets[wb.SheetNames[0]]);
   if(!rows.length)return{ok:false,t:'לא נמצאו תיקים בקובץ. ודאי שיש עמודת ״מספר סידורי״'};
-  const have=new Set();man.forEach(m=>(m.cases||[]).forEach(c=>have.add(String(c.num))));
+  const have=new Set();man.forEach(m=>(m.cases||[]).forEach(c=>have.add(m.date+'|'+c.num)));
   const nmap={};names.forEach(n=>nmap[nk(n)]=n);
   let dup=0,other=0,nodate=0;const groups={};const seen=new Set();
-  rows.forEach(r=>{if(have.has(r.num)||seen.has(r.num)){dup++;return}seen.add(r.num);
+  rows.forEach(r=>{let w=r.when;if(!w){w={date:today(),time:''};nodate++}
+    const dk=w.date+'|'+r.num;if(have.has(dk)||seen.has(dk)){dup++;return}seen.add(dk);
     let nm=nmap[nk(r.name)];if(!nm){nm=me;other++}
-    let w=r.when;if(!w){w={date:today(),time:''};nodate++}
     const k=nm+'|'+w.date;(groups[k]||(groups[k]={name:nm,date:w.date,items:[]})).items.push({num:r.num,cat,ts:Date.now(),rid:r.rid,dest:r.dest,at:w.time,src:'xlsx'})});
   const gl=Object.values(groups);let added=0,failed=0,i=0;
   for(const g of gl){
@@ -687,7 +687,7 @@ async function importCases(file,cat,me,names,man,onMsg){
     const b=man.find(m=>m.name===g.name&&m.date===g.date)||{};
     const next={direct:+b.direct||0,g12:+b.g12||0,change:+b.change||0,cases:[...(b.cases||[]),...g.items]};next[cat]+=g.items.length;
     const r=await Store.saveManual(g.name,g.date,next);if(r.ok)added+=g.items.length;else failed+=g.items.length}
-  return{ok:added>0||!failed,t:'נקלטו '+added+' תיקים בקטגוריה ״'+catLabel(cat)+'״'+(dup?'. דולגו '+dup+' כפולים (כבר קיימים)':'')+(other?'. '+other+' תיקים עם שם שלא ברשימת הצוות נרשמו על שמך':'')+(nodate?'. '+nodate+' ללא תאריך תקין נרשמו להיום':'')+(failed?'. נכשלו '+failed:'')};
+  return{ok:added>0||!failed,t:'נקלטו '+added+' תיקים בקטגוריה ״'+catLabel(cat)+'״'+(dup?'. דולגו '+dup+' כפולים (אותו תיק כבר נרשם באותו יום)':'')+(other?'. '+other+' תיקים עם שם שלא ברשימת הצוות נרשמו על שמך':'')+(nodate?'. '+nodate+' ללא תאריך תקין נרשמו להיום':'')+(failed?'. נכשלו '+failed:'')};
 }
 function CatCases({cat,fm,names}){
   const lab=catLabel(cat),color=(CAT_LIST.find(c=>c[0]===cat)||[])[2];
@@ -708,13 +708,14 @@ function CatCases({cat,fm,names}){
    ${!sum.length?html`<div style=${{color:'var(--muted)'}}>אין תיקים בקטגוריה זו בטווח שנבחר</div>`:html`<div className="scroll"><table><thead><tr><th>שם בודקת</th><th>סך תיקים</th>${showD.map(d=>html`<th key=${d}>${d}</th>`)}${free>0&&html`<th>ללא פירוט</th>`}</tr></thead>
     <tbody>${sum.map(x=>html`<tr key=${x.name}><td className="font-medium">${x.name}</td><td style=${{fontWeight:700,color}}>${x.total}</td>${showD.map(d=>html`<td key=${d}>${x.d[d]||0}</td>`)}${free>0&&html`<td>${x.free}</td>`}</tr>`)}
      <tr style=${{fontWeight:700}}><td>סה״כ</td><td>${tot}</td>${showD.map(d=>html`<td key=${d}>${sum.reduce((a,x)=>a+(x.d[d]||0),0)}</td>`)}${free>0&&html`<td>${free}</td>`}</tr></tbody></table></div>`}
+   ${sum.length>0&&html`<div className="text-sm mt-2" style=${{color:'var(--muted)'}}>סך כל התיקים כולל חזרות: <b style=${{color:'var(--ink)'}}>${tot}</b>. תיק שחזר וטופל שוב (באותו יום לא, ביום אחר כן) נספר בכל פעם.${items.length>0?' מספרים ייחודיים: '+new Set(items.map(x=>x.num)).size+'.':''}</div>`}
    ${xm&&html`<div className="text-sm mt-1" role="status" style=${{color:'var(--muted)'}}>${xm}</div>`}
    <div className="flex flex-wrap items-center gap-2 mt-4 mb-2"><h3 className="font-bold ml-2">כל התיקים (${rows.length})</h3>
     <input aria-label="חיפוש מספר" className="inp" style=${{padding:'4px 10px'}} placeholder="חיפוש מספר סידורי / מזהה" value=${q} onChange=${e=>{setQ(e.target.value);setLim(200)}}/>
     <select aria-label="סינון לפי בת" className="inp" style=${{padding:'4px 8px'}} value=${who} onChange=${e=>{setWho(e.target.value);setLim(200)}}><option value="">כל הבנות</option>${[...new Set(items.map(x=>x.name))].sort((a,b)=>a.localeCompare(b,'he')).map(n=>html`<option key=${n}>${n}</option>`)}</select>
     ${showD.length>0&&html`<select aria-label="סינון לפי יעד" className="inp" style=${{padding:'4px 8px'}} value=${dst} onChange=${e=>{setDst(e.target.value);setLim(200)}}><option value="">כל היעדים</option>${showD.map(d=>html`<option key=${d}>${d}</option>`)}</select>`}</div>
    ${items.length>0&&html`<div className="scroll" style=${{maxHeight:420,overflowY:'auto'}}><table><thead><tr><th>#</th><th>מספר סידורי</th><th>מזהה בקשה</th><th>יעד</th><th>זמן העברה</th><th>שם מלא</th><th>תאריך</th></tr></thead>
-    <tbody>${rows.slice(0,lim).map((x,i)=>html`<tr key=${x.num}><td>${i+1}</td><td className="font-medium">${x.num}</td><td>${x.rid||html`<${Dash}/>`}</td><td>${x.dest||html`<${Dash}/>`}</td><td>${full(x)}</td><td>${x.name}</td><td>${x.date}</td></tr>`)}</tbody></table></div>
+    <tbody>${rows.slice(0,lim).map((x,i)=>html`<tr key=${i+'|'+x.date+'|'+x.num}><td>${i+1}</td><td className="font-medium">${x.num}</td><td>${x.rid||html`<${Dash}/>`}</td><td>${x.dest||html`<${Dash}/>`}</td><td>${full(x)}</td><td>${x.name}</td><td>${x.date}</td></tr>`)}</tbody></table></div>
     ${rows.length>lim&&html`<button className="btn mt-2" onClick=${()=>setLim(lim+200)}>הצג עוד</button>`}`}</section>`;
 }
 function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,months}){
