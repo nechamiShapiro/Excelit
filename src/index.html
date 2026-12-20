@@ -1416,9 +1416,10 @@ function MonthsPage({me,isAdmin,names,months,mrows,olds,third}){
 }
 
 const OWNER_NAME='גילי גילקרוב';
+const DOWNLOAD_URL='https://github.com/nechamiShapiro/Excelit/releases/latest/download/ExcelIt.exe';
 const SysCtx=React.createContext({sys:{disabled:false},owner:false,setDisabled:async()=>{},setMinVersion:async()=>{}});
 function SystemSwitch(){
-  const{sys,owner,setDisabled,setMinVersion}=React.useContext(SysCtx);const[busy,setBusy]=useState(false);const[ask,setAsk]=useState(false);const[err,setErr]=useState('');
+  const{sys,owner,setDisabled,setMinVersion,setDownloadUrl}=React.useContext(SysCtx);const[busy,setBusy]=useState(false);const[ask,setAsk]=useState(false);const[err,setErr]=useState('');
   if(!owner)return null;
   const go=async v=>{setBusy(true);setErr('');const e=await setDisabled(v);setBusy(false);setAsk(false);if(e)setErr(e)};
   return html`<section className="card mb-4" style=${{border:'2px solid '+(sys.disabled?'var(--bad)':'var(--line)')}}><h2 className="font-bold mb-1">בקרת מערכת (בעלת המערכת בלבד)</h2>
@@ -1428,7 +1429,8 @@ function SystemSwitch(){
    <div className="mt-4 pt-3" style=${{borderTop:'1px solid var(--line)'}}><div className="font-medium mb-1">גרסאות</div>
     <p className="text-sm mb-2" style=${{color:'var(--muted)'}}>הגרסה שפתוחה אצלך: <b>${APP_VERSION}</b>. גרסה מינימלית מותרת כרגע: <b>${+sys.minVersion||0}</b>. חסימת גרסאות ישנות נאכפת במסד הנתונים: מי שעובדת על גרסה נמוכה יותר לא תוכל לקרוא או לכתוב נתונים ותתבקש לעדכן.</p>
     <button className="btn" disabled=${busy||(+sys.minVersion||0)===APP_VERSION} onClick=${async()=>{setBusy(true);const e=await setMinVersion(APP_VERSION);setBusy(false);if(e)setErr(e)}}>חסימת כל הגרסאות הישנות מגרסה ${APP_VERSION}</button>
-    ${(+sys.minVersion||0)>0&&html`<button className="btn mr-2" disabled=${busy} onClick=${async()=>{setBusy(true);const e=await setMinVersion(0);setBusy(false);if(e)setErr(e)}}>ביטול החסימה</button>`}</div>
+    <div className="mt-3"><label className="block text-sm mb-1" htmlFor="dlurl">קישור להורדת ה-EXE העדכני (מוצג למי שעם גרסה ישנה)</label><div className="flex gap-2"><input id="dlurl" dir="ltr" className="inp flex-1" defaultValue=${sys.downloadUrl||DOWNLOAD_URL} key=${sys.downloadUrl||'d'} onBlur=${async e=>{const v=e.target.value.trim();if(v&&v!==(sys.downloadUrl||DOWNLOAD_URL)){if(!/^https:\/\//i.test(v)){setErr('הקישור חייב להתחיל ב-https://');return}setErr('');const x=await setDownloadUrl(v);if(x)setErr(x)}}}/></div></div>
+   ${(+sys.minVersion||0)>0&&html`<button className="btn mr-2" disabled=${busy} onClick=${async()=>{setBusy(true);const e=await setMinVersion(0);setBusy(false);if(e)setErr(e)}}>ביטול החסימה</button>`}</div>
    ${err&&html`<div role="alert" className="text-sm mt-2" style=${{color:'var(--bad)'}}>${err}</div>`}</section>`;
 }
 function SystemGate({user}){
@@ -1437,11 +1439,11 @@ function SystemGate({user}){
   const load=async()=>{try{const{data,error}=await sb.from('docs').select('data').eq('collection','config').eq('id','system').maybeSingle();if(error)return;setSys((data&&data.data)||{disabled:false})}catch(e){}};
   useEffect(()=>{load();const t=setInterval(load,15000);return()=>clearInterval(t)},[]);
   const writeSys=async patch=>{const nx={...(sys||{}),...patch,by:OWNER_NAME,ts:Date.now()};const{error}=await sb.from('docs').upsert({collection:'config',id:'system',data:nx,updated_at:new Date().toISOString()},{onConflict:'collection,id'});if(error)return 'הפעולה נכשלה: '+error.message;setSys(nx);return''};
-  const setDisabled=v=>writeSys({disabled:v});const setMinVersion=v=>writeSys({minVersion:v});
+  const setDownloadUrl=v=>writeSys({downloadUrl:v});const setDisabled=v=>writeSys({disabled:v});const setMinVersion=v=>writeSys({minVersion:v});
   if(sys===null)return html`<main className="min-h-screen flex items-center justify-center" style=${{color:'var(--muted)'}}>טוען…</main>`;
-  if(!owner&&(+sys.minVersion||0)>APP_VERSION)return html`<main className="min-h-screen flex items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}><div className="card max-w-md text-center"><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="font-bold text-xl mb-2">יש גרסה חדשה של המערכת</h1><p className="mb-4" style=${{color:'var(--muted)'}}>הגרסה שפתוחה אצלך (${APP_VERSION}) כבר לא נתמכת, כדי שכולן יעבדו על אותה גרסה. באתר: רענון חזק (Ctrl+F5). בתוכנת ה-EXE: יש להוריד ולהתקין את הגרסה העדכנית מהמנהלת.</p><div className="flex justify-center gap-2"><button className="btn btn-p" onClick=${()=>location.reload()}>רענון</button><button className="btn" onClick=${()=>sb.auth.signOut()}>התנתקות</button></div></div></main>`;
+  if(!owner&&(+sys.minVersion||0)>APP_VERSION)return html`<main className="min-h-screen flex items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}><div className="card max-w-md text-center"><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="font-bold text-xl mb-2">יש גרסה חדשה של המערכת</h1><p className="mb-4" style=${{color:'var(--muted)'}}>הגרסה שפתוחה אצלך (${APP_VERSION}) כבר לא נתמכת, כדי שכולן יעבדו על אותה גרסה. יש להוריד ולהתקין את התוכנה העדכנית. </p>${/Electron/i.test(navigator.userAgent)?'':html`<p className="text-sm mb-3" style=${{color:'var(--muted)'}}>אם את עובדת באתר, מספיק רענון חזק (Ctrl+F5).</p>`}<div className="flex flex-wrap justify-center gap-2"><a className="btn btn-p" href=${sys.downloadUrl||DOWNLOAD_URL} target="_blank" rel="noopener">הורדת הגרסה החדשה (EXE)</a><button className="btn" onClick=${()=>location.reload()}>רענון</button><button className="btn" onClick=${()=>sb.auth.signOut()}>התנתקות</button></div></div></main>`;
   if(sys.disabled&&!owner)return html`<main className="min-h-screen flex items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}><div className="card max-w-md text-center"><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="font-bold text-xl mb-2">המערכת מושבתת זמנית</h1><p className="mb-4" style=${{color:'var(--muted)'}}>הגישה למערכת הושבתה על ידי הנהלת המערכת. אין צורך לעשות דבר. אפשר לנסות שוב מאוחר יותר או לפנות למנהלת.</p><div className="flex justify-center gap-2"><button className="btn btn-p" onClick=${load}>בדיקה מחדש</button><button className="btn" onClick=${()=>sb.auth.signOut()}>התנתקות</button></div></div></main>`;
-  return html`<${SysCtx.Provider} value=${{sys,owner,setDisabled,setMinVersion}}>${owner&&sys.disabled&&html`<div role="alert" style=${{background:'var(--bad)',color:'#fff',textAlign:'center',padding:'6px',fontWeight:700,position:'sticky',top:0,zIndex:60}}>המערכת מושבתת לכולם (רק את רואה אותה כרגע). להפעלה: לשונית ״חשבונות״</div>`}<${App} user=${user}/></${SysCtx.Provider}>`;
+  return html`<${SysCtx.Provider} value=${{sys,owner,setDisabled,setMinVersion,setDownloadUrl}}>${owner&&sys.disabled&&html`<div role="alert" style=${{background:'var(--bad)',color:'#fff',textAlign:'center',padding:'6px',fontWeight:700,position:'sticky',top:0,zIndex:60}}>המערכת מושבתת לכולם (רק את רואה אותה כרגע). להפעלה: לשונית ״חשבונות״</div>`}<${App} user=${user}/></${SysCtx.Provider}>`;
 }
 function App({user}){
   const admin=(user.app_metadata||{}).role==='admin';
