@@ -267,6 +267,23 @@ const Logo=({s=40})=>html`<svg width=${s} height=${s} viewBox="0 0 64 64" aria-h
 const Brand=({s=22,he=false,center=false})=>html`<span style=${{display:'inline-flex',flexDirection:'column',alignItems:center?'center':'flex-start',lineHeight:1.05}}><span dir="ltr" style=${{fontWeight:800,fontSize:s,letterSpacing:'-.02em',whiteSpace:'nowrap'}}>Excel<span style=${{color:'#5EEAD4'}}>It</span></span>${he&&html`<span style=${{fontSize:Math.max(11,Math.round(s*.5)),opacity:.85,fontWeight:500,letterSpacing:'.06em'}}>אקסלית</span>`}</span>`;
 const userColor=(name,list)=>{let i=list.indexOf(name);if(i<0){let h=0;for(const c of String(name))h=(h*31+c.codePointAt(0))>>>0;i=h%97}return 'hsl('+Math.round((i*137.508)%360)+' 62% '+(i%2?'38%':'44%')+')'};
 const initials=n=>{const w=String(n).replace(/[()]/g,' ').trim().split(/\s+/).filter(Boolean);return (w[0]?w[0][0]:'')+(w[1]?w[1][0]:'')};
+const SUB_END='2027-02-01';
+function ExpiryNotice(){
+  const K='excelit:expiry:last';
+  const[open,setOpen]=useState(()=>{try{const t=+localStorage.getItem(K)||0;return Date.now()-t>=7*864e5}catch(e){return true}});
+  if(!open)return null;
+  const d=Math.round((Date.parse(SUB_END+'T00:00:00Z')-Date.parse(today()+'T00:00:00Z'))/864e5);
+  const close=()=>{try{localStorage.setItem(K,String(Date.now()))}catch(e){}setOpen(false)};
+  useEffect(()=>{const k=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',k);return()=>document.removeEventListener('keydown',k)},[]);
+  return html`<div role="alertdialog" aria-modal="true" aria-label="תוקף מנוי האחסון" style=${{position:'fixed',inset:0,zIndex:80,background:'rgba(0,0,0,.5)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+   <div className="card" style=${{maxWidth:420,width:'100%',textAlign:'center',borderTop:'6px solid '+(d<=14?'var(--bad)':'var(--c2)')}}>
+    <div style=${{fontSize:34}} aria-hidden="true">⏳</div>
+    <h2 className="font-bold text-lg mb-2">תזכורת: מנוי האחסון בענן</h2>
+    <p className="mb-2">${d>0?'תוקף המנוי לאחסון בענן פג ב-1 בפברואר 2027.':'תוקף המנוי לאחסון בענן פג ב-1 בפברואר 2027, והוא כבר פג.'}</p>
+    ${d>0&&html`<div style=${{fontSize:40,fontWeight:800,lineHeight:1.1,color:d<=14?'var(--bad)':'var(--ink)'}}>${d}</div><div className="mb-3" style=${{color:'var(--muted)'}}>${d===1?'יום אחד נותר':'ימים נותרו'}</div>`}
+    <button className="btn btn-p" autoFocus onClick=${close}>הבנתי</button>
+    <div className="text-xs mt-2" style=${{color:'var(--muted)'}}>ההודעה מופיעה פעם בשבוע.</div></div></div>`;
+}
 function OnlineSide({pres,names,meName}){
   const[open,setOpen]=useState(false);const[,setTick]=useState(0);useEffect(()=>{const t=setInterval(()=>setTick(x=>x+1),15000);return()=>clearInterval(t)},[]);
   useEffect(()=>{if(!open)return;const k=e=>{if(e.key==='Escape')setOpen(false)};document.addEventListener('keydown',k);return()=>document.removeEventListener('keydown',k)},[open]);
@@ -1428,6 +1445,7 @@ function App({user}){
    ${needAtt&&!attForce&&html`<div role="alertdialog" aria-modal="true" aria-label="לא עדכנת נוכחות" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.55)',zIndex:45}}><div className="card w-full max-w-sm text-center space-y-3"><h2 className="text-xl font-bold">לא עדכנת נוכחות</h2><p style=${{color:'var(--muted)'}}>כדי להתחיל לעבוד יש לעדכן שעת כניסה בנוכחות. עד אז הכפתורים והשדות במערכת חסומים.</p><button className="btn btn-p" onClick=${()=>setAttForce(true)}>עדכון נוכחות</button></div></div>`}
    ${needAtt&&attForce&&html`<${AttendanceDrawer} names=${names} att=${att} day=${day} focusName=${me} onClose=${()=>setAttForce(false)}/>`}
    ${prof&&html`<${ProfileModal} user=${user} me=${me} onClose=${()=>setProf(false)}/>`}
+   <${ExpiryNotice}/>
    <${OnlineSide} pres=${pres} names=${names} meName=${me}/>
    <footer className="text-center text-sm py-6" style=${{color:'var(--muted)'}}>ExcelIt · אקסלית · פותח על ידי TNG</footer>
   </div>`;
