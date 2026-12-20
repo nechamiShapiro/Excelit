@@ -4,6 +4,8 @@ on:
   push:
     branches: [offline-bundle]
     paths: ['desktop/**', 'src/**', 'scripts/**', 'package.json', '.github/workflows/build-exe.yml']
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -28,3 +30,9 @@ jobs:
           name: ExcelIt-exe
           path: desktop/dist/ExcelIt.exe
           retention-days: 90
+      - name: Publish release (stable download link)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ github.run_number }}" desktop/dist/ExcelIt.exe --title "ExcelIt v${{ github.run_number }}" --notes "גרסה אוטומטית של תוכנת ExcelIt" --latest
