@@ -262,10 +262,10 @@ const SUB_END='2027-02-01';
 function ExpiryNotice(){
   const K='excelit:expiry:last';
   const[open,setOpen]=useState(()=>{try{const t=+localStorage.getItem(K)||0;return Date.now()-t>=7*864e5}catch(e){return true}});
-  if(!open)return null;
   const d=Math.round((Date.parse(SUB_END+'T00:00:00Z')-Date.parse(today()+'T00:00:00Z'))/864e5);
   const close=()=>{try{localStorage.setItem(K,String(Date.now()))}catch(e){}setOpen(false)};
-  useEffect(()=>{const k=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',k);return()=>document.removeEventListener('keydown',k)},[]);
+  useEffect(()=>{if(!open)return;const k=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',k);return()=>document.removeEventListener('keydown',k)},[open]);
+  if(!open)return null;
   return html`<div role="alertdialog" aria-modal="true" aria-label="תוקף מנוי האחסון" style=${{position:'fixed',inset:0,zIndex:80,background:'rgba(0,0,0,.5)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
    <div className="card" style=${{maxWidth:420,width:'100%',textAlign:'center',borderTop:'6px solid '+(d<=14?'var(--bad)':'var(--c2)')}}>
     <div style=${{fontSize:34}} aria-hidden="true">⏳</div>
