@@ -721,7 +721,7 @@ function CatCases({cat,fm,names}){
 function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,months}){
   const[view,setView]=useState('graphs');
   const[attOpen,setAttOpen]=useState(false);const[impOpen,setImpOpen]=useState(false);
-  const[from,setFrom]=useState('');const[to,setTo]=useState('');const[drawer,setDrawer]=useState(false);const[xm,setXm]=useState('');
+  const[from,setFrom]=useState(day);const[to,setTo]=useState(day);const[drawer,setDrawer]=useState(false);const[xm,setXm]=useState('');
   const inR=d=>!!d&&(!from||d>=from)&&(!to||d<=to);
   const fr=reqs.filter(r=>inR(r.date)||(!from&&!to)),fo=olds.filter(r=>r.checked&&((!from&&!to)||inR(r.checkedDate)));
   const range=from||to?((from||'…')+' עד '+(to||'…')):'כל התאריכים';
