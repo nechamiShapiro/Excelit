@@ -44,6 +44,10 @@ td{padding:8px;border-bottom:1px solid var(--line)}
 .t3 th{position:sticky;z-index:2;font-weight:600;font-size:10.5px;line-height:1.15;text-align:center;padding:3px 2px;border-bottom:1px solid rgba(255,255,255,.35);border-inline-start:1px solid rgba(255,255,255,.35);overflow-wrap:anywhere}
 .t3 tr.g th{top:0;height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;padding:0 2px}
 .t3 tr.s th{top:0;height:48px;vertical-align:middle;background:var(--brand);color:var(--brandtxt)}
+.t3 tr.m1 th{top:0;height:22px;background:var(--brand);color:var(--brandtxt);padding:0 2px}
+.t3 tr.m2 th{top:22px;height:22px;background:var(--c7);color:#fff;padding:0 2px}
+.t3 tr.m3 th{top:44px;height:50px;background:var(--c7);color:#fff;vertical-align:middle}
+.t3 th.mh{background:var(--c7);color:#fff;vertical-align:middle}
 .t3 tr.h th{top:22px;height:46px;vertical-align:middle}
 .t3 td{padding:2px 3px;border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere;line-height:1.25}
 .t3 tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--bg) 60%,var(--card))}.t3 tbody tr:hover td{background:color-mix(in srgb,var(--c1) 10%,var(--card))}
@@ -1362,6 +1366,12 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
   const box=useRef(null);const go=top=>{const b=box.current;if(b)b.scrollTo({top:top?0:b.scrollHeight,behavior:'smooth'})};
   const columns=meta?meta.columns:[];
   const asgCell=r=>isAdmin?html`<select aria-label="שינוי הקצאה" className="inp" value=${r.assignee||''} onChange=${e=>Store.updDoc('mrows',r.id,{assignee:e.target.value})}><option value="">—</option>${[...new Set([...names,r.assignee].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'he')).map(n=>html`<option key=${n}>${n}</option>`)}</select>`:(r.assignee||html`<${Dash}/>`);
+  const cm=matchCanon(columns,null);
+  const jOf=k=>{const v=k==='num'?(meta&&meta.numCol>=0?meta.numCol:cm.num):k==='st'?(meta&&meta.statusCol>=0?meta.statusCol:undefined):k==='note'?(cm.note2!==undefined?cm.note2:(meta&&meta.noteCol>=0?meta.noteCol:undefined)):cm[k];return v===undefined||v<0?undefined:v};
+  const VIS=[['num',null],['asg',null],['dt',null],['st',null],['p1a','הורה 1'],['p1b','הורה 1'],['p2a','הורה 2'],['p2b','הורה 2'],['note',null]].map(([k,par])=>({k,par,j:jOf(k)})).filter(v=>v.k==='asg'||v.k==='dt'||v.j!==undefined);
+  const vLabel=v=>v.k==='asg'?'שם בודקת מבקרת':v.k==='dt'?'תאריך בדיקה בודקת מבקרת':v.k==='st'?'תקין/לא תקין?':v.k==='note'?'הערה':columns[v.j];
+  const vKey=v=>v.k==='asg'?'asg':v.k==='dt'?'dt':'c'+v.j;
+  const mid2=VIS.filter(v=>v.k!=='num');
   const cols=[...columns.map((c,j)=>['c'+j,c,r=>String((r.cells||[])[j]||'')||'(ריק)']),['asg','שם בודקת מבקרת',r=>r.assignee||'(ריק)'],['dt','תאריך בדיקה בודקת מבקרת',r=>r.checkDate||'(ריק)']];
   const sorted=rows.slice().sort((a,b)=>(a.ts||0)-(b.ts||0));
   const shown=sorted.filter(r=>(!mine||r.assignee===me)&&(!q.trim()||(r.cells||[]).some(c=>String(c).includes(q.trim())))&&cols.every(([k,,g])=>!fl[k]||fl[k].includes(String(g(r)))));
@@ -1415,13 +1425,18 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
     <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked=${mine} onChange=${e=>{setMine(e.target.checked);setLim(200)}}/>רק התיקים שהוקצו לי</label>
     ${active.length>0&&html`<button className="btn" onClick=${()=>{setFl({});setLim(200)}}>נקה את כל הסינונים</button>`}</div>
    <div role="status" className="text-sm mb-3 flex flex-wrap items-center gap-3" style=${{color:'var(--muted)',minHeight:20}}><span>${msg||(meta?'מוצגות '+Math.min(lim,shown.length)+' מתוך '+shown.length+' שורות. תיקים פנויים להקצאה: '+free.length:'')}</span>${dup&&html`<button className="btn" onClick=${expDup}>הורדת קובץ כפילויות</button>`}</div>
-   ${!meta?html`<div style=${{color:'var(--muted)'}}>עוד לא נטענו תיקים ל${title}.${isAdmin?' אפשר להעלות קובץ אקסל בכפתור "העלאת אקסל".':''}</div>`:html`<div style=${{position:'relative'}}><div ref=${box} className="t3box" tabIndex="0" aria-label=${'טבלת '+title}><table className="t3" style=${{minWidth:Math.max(1080,(columns.length+4)*84)}}><thead><tr className="s"><th style=${{width:34}}>#</th>${cols.map(([k,t],ci)=>html`<th key=${k} style=${{width:k==='asg'||k==='dt'?96:undefined}}><span>${t}</span> ${fbtn(k,t)}</th>`)}<th style=${{width:92}}>בדיקה</th></tr></thead>
-    <tbody>${shown.length?shown.slice(0,lim).map((r,i)=>html`<tr key=${r.id}><td>${i+1}</td>${columns.map((c,j)=>{const v=(r.cells||[])[j]||'',lk=(r.lock||[])[j];
-      const ed=meta.statusCol>=0&&j>=meta.statusCol;
-      const cell=(lk&&!ed)?html`<span className="t3v">${v}</span>`:(j===meta.statusCol?html`<select aria-label=${c} className="inp" value=${['תקין','לא תקין'].includes(v)?v:''} onChange=${e=>upd(r,j,e.target.value)}><option value="" disabled hidden>בחרי</option><option>תקין</option><option>לא תקין</option></select>`:html`<input aria-label=${c} title=${v} className="inp" defaultValue=${v} key=${r.id+j+'|'+v} onBlur=${e=>{if(e.target.value!==v)upd(r,j,e.target.value)}}/>`);
-      return html`<td key=${j}>${cell}</td>`})}
-     <td>${asgCell(r)}</td><td>${r.checkDate||html`<${Dash}/>`}</td>
-     <td style=${{textAlign:'center'}}>${r.checked?html`<span className="chip ok t3chip" title=${r.pre?'תיק שהיה מלא בקובץ שהועלה (לא נספר בסטטיסטיקה)':'נבדק על ידי '+r.checkedBy}>✓ ${r.pre?'נבדק':r.checkedBy}</span>`:html`<button className="btn btn-p" style=${{padding:'2px 10px'}} onClick=${()=>check(r)}>בדוק</button>`}</td></tr>`):html`<tr><td colSpan=${columns.length+4} style=${{color:'var(--muted)'}}>אין תיקים להצגה</td></tr>`}</tbody></table></div>
+   ${!meta?html`<div style=${{color:'var(--muted)'}}>עוד לא נטענו תיקים ל${title}.${isAdmin?' אפשר להעלות קובץ אקסל בכפתור "העלאת אקסל".':''}</div>`:html`<div style=${{position:'relative'}}><div ref=${box} className="t3box" tabIndex="0" aria-label=${'טבלת '+title}><table className="t3" style=${{minWidth:Math.max(1000,(VIS.length+2)*96)}}><colgroup><col style=${{width:34}}/>${VIS.map(v=>html`<col key=${v.k} style=${{width:v.k==='num'?'13%':v.k==='asg'||v.k==='dt'?'11%':v.k==='st'?'8%':v.k==='note'?'14%':'10%'}}/>`)}<col style=${{width:92}}/></colgroup><thead>
+     <tr className="m1"><th rowSpan="3" style=${{background:'var(--brand)',color:'var(--brandtxt)'}}>#</th>${VIS.filter(v=>v.k==='num').map(v=>html`<th key="n" rowSpan="3" className="mh" style=${{background:'var(--brand)',color:'var(--brandtxt)'}}><span>${vLabel(v)}</span> ${fbtn(vKey(v),vLabel(v))}</th>`)}<th colSpan=${mid2.length}>בדיקה שנייה</th><th rowSpan="3" style=${{background:'var(--c2)',color:'#fff'}}>בדיקה</th></tr>
+     <tr className="m2">${(()=>{const out=[];let i=0;while(i<mid2.length){const v=mid2[i];if(v.par){let n=1;while(mid2[i+n]&&mid2[i+n].par===v.par)n++;out.push(html`<th key=${v.par+i} colSpan=${n}>${v.par}</th>`);i+=n}else{out.push(html`<th key=${v.k} rowSpan="2" className="mh"><span>${vLabel(v)}</span> ${fbtn(vKey(v),vLabel(v))}</th>`);i++}}return out})()}</tr>
+     <tr className="m3">${mid2.filter(v=>v.par).map(v=>html`<th key=${v.k}><span>${vLabel(v)}</span> ${fbtn(vKey(v),vLabel(v))}</th>`)}</tr></thead>
+    <tbody>${shown.length?shown.slice(0,lim).map((r,i)=>html`<tr key=${r.id}><td>${i+1}</td>${VIS.map(v=>{
+      if(v.k==='asg')return html`<td key="asg">${asgCell(r)}</td>`;
+      if(v.k==='dt')return html`<td key="dt">${r.checkDate||html`<${Dash}/>`}</td>`;
+      const j=v.j,c=columns[j],val=(r.cells||[])[j]||'';
+      if(v.k==='num')return html`<td key="num" className="font-medium"><span className="t3v">${val}</span></td>`;
+      const cell=v.k==='st'?html`<select aria-label=${c} className="inp" value=${['תקין','לא תקין'].includes(val)?val:''} onChange=${e=>upd(r,j,e.target.value)}><option value="" disabled hidden>בחרי</option><option>תקין</option><option>לא תקין</option></select>`:html`<input aria-label=${c} title=${val} className="inp" defaultValue=${val} key=${r.id+j+'|'+val} onBlur=${e=>{if(e.target.value!==val)upd(r,j,e.target.value)}}/>`;
+      return html`<td key=${v.k}>${cell}</td>`})}
+     <td style=${{textAlign:'center'}}>${r.checked?html`<span className="chip ok t3chip" title=${r.pre?'תיק שהיה מלא בקובץ שהועלה (לא נספר בסטטיסטיקה)':'נבדק על ידי '+r.checkedBy}>✓ ${r.pre?'נבדק':r.checkedBy}</span>`:html`<button className="btn btn-p" style=${{padding:'2px 10px'}} onClick=${()=>check(r)}>בדוק</button>`}</td></tr>`):html`<tr><td colSpan=${VIS.length+2} style=${{color:'var(--muted)'}}>אין תיקים להצגה</td></tr>`}</tbody></table></div>
     <div className="t3nav"><button type="button" title="לתחילת הטבלה" aria-label="לתחילת הטבלה" onClick=${()=>go(true)}>↑</button><button type="button" title="לסוף הטבלה" aria-label="לסוף הטבלה" onClick=${()=>go(false)}>↓</button></div></div>`}
    ${shown.length>lim&&html`<div className="mt-3"><button className="btn" onClick=${()=>setLim(lim+200)}>הצג עוד</button></div>`}
    ${pop&&html`<${ColFilter} title=${pop.title} vals=${valsOf(pop.k)} sel=${fl[pop.k]} pos=${pop} onChange=${v=>setCol(pop.k,v)} onClose=${()=>setPop(null)}/>`}
