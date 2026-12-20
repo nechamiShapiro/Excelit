@@ -62,3 +62,9 @@ begin
     alter publication supabase_realtime add table public.docs;
   end if;
 end $$;
+
+-- ===== מתג השבתה לבעלת המערכת (גילי גילקרוב) =====
+-- config/system {disabled:bool}. כשהוא true רק is_owner() ניגשת ל-docs. המסמך עצמו: כתיבה רק לבעלת המערכת, ללא מחיקה מה-API.
+-- (המדיניות המלאה הוחלה כמיגרציה system_kill_switch בפרויקט.) להשבתה/החזרה ישירות ב-SQL Editor:
+--   update public.docs set data='{"disabled":true}' where collection='config' and id='system';
+--   update public.docs set data='{"disabled":false}' where collection='config' and id='system';
