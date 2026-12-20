@@ -729,7 +729,8 @@ function CatCases({cat,fm,names}){
     <tbody>${rows.slice(0,lim).map((x,i)=>html`<tr key=${i+'|'+x.date+'|'+x.num}><td>${i+1}</td><td className="font-medium">${x.num}</td><td>${x.rid||html`<${Dash}/>`}</td><td>${x.dest||html`<${Dash}/>`}</td><td>${full(x)}</td><td>${x.name}</td><td>${x.date}</td></tr>`)}</tbody></table></div>
     ${rows.length>lim&&html`<button className="btn mt-2" onClick=${()=>setLim(lim+200)}>הצג עוד</button>`}`}</section>`;
 }
-function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,months}){
+function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows:mrowsAll,months}){
+  const mrows=mrowsAll.filter(r=>!r.pre);
   const[view,setView]=useState('graphs');
   const[attOpen,setAttOpen]=useState(false);const[impOpen,setImpOpen]=useState(false);
   const[from,setFrom]=useState(day);const[to,setTo]=useState(day);const[drawer,setDrawer]=useState(false);const[xm,setXm]=useState('');
@@ -738,7 +739,7 @@ function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows,month
   const range=from||to?((from||'…')+' עד '+(to||'…')):'כל התאריכים';
   const fm=man.filter(m=>(!from&&!to)||inR(m.date));
   const cpages=pages;
-  const tAll=thirdRows(olds,third);
+  const tAll=thirdRows(olds,third).filter(r=>!r.pre);
   const inAny=d=>(!from&&!to)||inR(d);
   const ccnt=(p,u)=>prows.filter(r=>r.pid===p.id&&r.checked&&r.checkedBy===u&&inAny(r.checkedDate)).length;
   const msum=(u,k)=>fm.filter(m=>m.name===u).reduce((a,m)=>a+(+m[k]||0),0);
@@ -1049,7 +1050,7 @@ function thirdRows(olds,third){
   const by=new Map(third.map(t=>[t.id,t]));const out=[];
   const virt=r=>M.columns.map((_,j)=>j===det.num?r.num:j===det.first?r.first:j===det.second?r.second:j===det.st1?r.st1:j===det.st2?r.st2:j===det.note?r.note:j===det.inc1?r.inc1:j===det.inc2?r.inc2:'');
   const mk=(id,src,b,t)=>{
-    const r={id,src,num:b.num,first:b.first||'',second:b.second||'',st1:t.st1||'',st2:b.st2,inc1:t.inc1||'',inc2:t.inc2||'',third:t.third||'',chk:!!t.chk,st3:t.st3||'לא נבדק',note:t.note!=null?t.note:(b.note||''),ts:t.ts||b.ts||0,lock:t.lock||{},d3:t.d3||''};
+    const r={id,src,num:b.num,first:b.first||'',second:b.second||'',st1:t.st1||'',st2:b.st2,inc1:t.inc1||'',inc2:t.inc2||'',third:t.third||'',chk:!!t.chk,pre:!!t.pre,st3:t.st3||'לא נבדק',note:t.note!=null?t.note:(b.note||''),ts:t.ts||b.ts||0,lock:t.lock||{},d3:t.d3||''};
     if(src==='import'&&Array.isArray(t.cells)){r.cells=M.columns.map((_,j)=>String(t.cells[j]==null?'':t.cells[j]));r.lockc=t.lockc||[]}
     else{r.cells=virt(r);r.lockc=r.cells.map(()=>true)}
     return r};
@@ -1099,7 +1100,7 @@ async function importThirdFile(file,existing,onProg,assign){
       if(existing.has(n)){existRows.push([n,list.map(b=>b.row).join(', ')]);return}
       const b=list[0],cells=idx.map(j=>cell(b.r,j)),gv=k=>det[k]!==undefined?cells[det[k]]||'':'';
       const st3=ST(gv('st3')),th=gv('third');
-      items.push({id:safeId(n),data:{num:n,src:'import',cells,lockc:cells.map(c=>!!c),first:gv('first'),second:gv('second'),st1:['תקין','לא תקין'].includes(gv('st1'))?gv('st1'):'',st2:gv('st2')?ST(gv('st2')):'',inc1:gv('inc1'),inc2:gv('inc2'),third:th,st3,note:gv('note'),d3:st3!=='לא נבדק'?today():'',lock:{third:!!th,st3:st3!=='לא נבדק'},ts:base+items.length}});
+      items.push({id:safeId(n),data:{num:n,src:'import',cells,lockc:cells.map(c=>!!c),first:gv('first'),second:gv('second'),st1:['תקין','לא תקין'].includes(gv('st1'))?gv('st1'):'',st2:gv('st2')?ST(gv('st2')):'',inc1:gv('inc1'),inc2:gv('inc2'),third:th,st3,note:gv('note'),...(()=>{const dj=(M.canon||{}).d3;const pre=st3!=='לא נבדק'||(dj!==undefined&&dj>=0&&!!String(cells[dj]||'').trim());return pre?{pre:true,chk:true,d3:''}:{d3:''}})(),lock:{third:!!th,st3:st3!=='לא נבדק'},ts:base+items.length}});
     });
     let asg='';
     if(assign&&assign.length){const el=items.filter(it=>!it.data.third),ow=distribute(el.length,assign);el.forEach((it,i)=>{it.data.third=ow[i]});asg=tally(ow)}
@@ -1123,10 +1124,10 @@ function ThirdRow({r,i,me,names,save,saveCell,vis,M}){
     if(lk){const chip=(v==='תקין'?'ok':v==='לא תקין'?'bad':'');return html`<td key=${k} title=${v}>${chip?html`<span className=${'chip t3chip '+chip}>${v}</span>`:html`<span className="t3v">${v}</span>`}</td>`}
     return html`<td key=${k}><input aria-label=${M.columns[j]} title=${v} className="inp" defaultValue=${v} key=${r.id+k+'|'+v} onBlur=${e=>{if(e.target.value!==v)saveCell(r,j,e.target.value)}}/></td>`};
   const done=!!r.chk;
-  const mark=()=>{if(done){save(r,{chk:false,d3:''});return}
+  const mark=()=>{if(r.pre)return;if(done){save(r,{chk:false,d3:''});return}
     const p={chk:true,d3:today(),...(!r.third?{third:me}:{})};
     if(cn.d3!==undefined){const c=[...(r.cells||[])];c[cn.d3]=fmtDate(today());p.cells=c}save(r,p)};
-  return html`<tr className=${done?'t3done':''}><td className="t3n">${i+1}</td>${vis.map(([k])=>cellFor(k))}<td style=${{textAlign:'center'}}><button type="button" className="t3btn" aria-pressed=${done} title=${done?'לחיצה לביטול סימון':'סימון כנבדק: התאריך יתמלא להיום'} onClick=${mark}>${done?'✓ נבדק':'נבדק'}</button></td></tr>`;
+  return html`<tr className=${done?'t3done':''}><td className="t3n">${i+1}</td>${vis.map(([k])=>cellFor(k))}<td style=${{textAlign:'center'}}><button type="button" className="t3btn" aria-pressed=${done} title=${r.pre?'תיק שהיה מלא בקובץ שהועלה (לא נספר בסטטיסטיקה)':done?'לחיצה לביטול סימון':'סימון כנבדק: התאריך יתמלא להיום'} style=${r.pre?{opacity:.6,cursor:'default'}:undefined} onClick=${mark}>${done?'✓ נבדק':'נבדק'}</button></td></tr>`;
 }
 function ThirdPage({me,olds,third,names,isAdmin}){
   const[q,setQ]=useState('');const[fl,setFl]=useState({});const[pop,setPop]=useState(null);const[msg,setMsg]=useState('');const[busy,setBusy]=useState(false);const[dup,setDup]=useState(null);const[lim,setLim]=useState(300);const[clr,setClr]=useState(false);
@@ -1143,7 +1144,7 @@ function ThirdPage({me,olds,third,names,isAdmin}){
   const valsOf=k=>{const g=cols.find(c=>c[0]===k)[2];return[...new Set(all.map(r=>String(g(r))))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}))};
   const setCol=(k,v)=>{setLim(300);setFl(p=>{const n={...p};if(v)n[k]=v;else delete n[k];return n})};
   const openPop=(k,title,e)=>{const b=e.currentTarget.getBoundingClientRect();setPop({k,title,top:b.bottom+4,left:Math.max(8,Math.min(b.left,window.innerWidth-270))})};
-  const docOf=(r,p)=>({num:r.num,src:r.src,first:r.first,second:r.second,st1:r.st1||'',st2:r.st2,inc1:r.inc1,inc2:r.inc2,third:r.third,st3:r.st3,chk:!!r.chk,note:r.note,...(r.src==='import'?{cells:r.cells,lockc:r.lockc}:{}),ts:r.ts||Date.now(),lock:r.lock||{},d3:r.d3||'',...p});
+  const docOf=(r,p)=>({num:r.num,src:r.src,first:r.first,second:r.second,st1:r.st1||'',st2:r.st2,inc1:r.inc1,inc2:r.inc2,third:r.third,st3:r.st3,chk:!!r.chk,pre:!!r.pre,note:r.note,...(r.src==='import'?{cells:r.cells,lockc:r.lockc}:{}),ts:r.ts||Date.now(),lock:r.lock||{},d3:r.d3||'',...p});
   const save=(r,p)=>Store.setDoc('third',r.id,docOf(r,p));
   const saveCell=(r,j,v)=>{const c=[...(r.cells||[])];c[j]=v;const f=Object.keys(det).find(k=>det[k]===j);save(r,{cells:c,...(f&&f!=='num'?{[f]:f==='st2'?ST(v):f==='st1'?(['תקין','לא תקין'].includes(v)?v:''):v}:{})})};
   const onFile=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;setBusy(true);setDup(null);setMsg('קורא את הקובץ…');
@@ -1339,14 +1340,15 @@ async function importMonthFile(file,mid,meta,mrows,onProg){
     if(!kept.length)return{msg:'לא יובאו שורות חדשות'+(exist?' ('+exist+' כבר קיימות)':'')+dm,sheets:sheets.length?sheets:null};
     const base=Date.now();
     if(!meta){const ok=await Store.setDoc('months',mid,{columns:cols,...det,...(()=>{const d=detectCols(cols);return{statusCol:d.statusCol,firstCol:d.firstCol,secondCol:d.secondCol,noteCol:d.noteCol}})(),ts:base});if(!ok.ok)return{msg:'שמירת מבנה הטבלה נכשלה, נסי שוב',sheets:null}}
-    const items=kept.map((r,i)=>{const cells=idx.map(j=>j>=0?(r[j]||''):'');return{id:mid+'_'+(base+i).toString(36),data:{mid,cells,lock:cells.map(c=>!!c),assignee:asgIdx>=0?(r[asgIdx]||''):'',checkDate:dtIdx>=0?(r[dtIdx]||''):'',checked:false,checkedBy:'',ts:base+i}}});
+    const sc=meta?meta.statusCol:detectCols(cols).statusCol;
+    const items=kept.map((r,i)=>{const cells=idx.map(j=>j>=0?(r[j]||''):'');const pre=sc>=0&&['תקין','לא תקין'].includes(String(cells[sc]).trim());return{id:mid+'_'+(base+i).toString(36),data:{mid,cells,lock:cells.map(c=>!!c),assignee:asgIdx>=0?(r[asgIdx]||''):'',checkDate:dtIdx>=0?(r[dtIdx]||''):'',checked:pre,pre,checkedBy:'',ts:base+i}}});
     const res=await Store.bulk('mrows',items,n=>onProg&&onProg(n,items.length));
-    return{msg:'יובאו '+res.added+' תיקים'+(exist?'. '+exist+' כבר קיימים':'')+dm+(res.failed?'. נכשלו '+res.failed+' (אפשר לייבא שוב)':''),sheets:sheets.length?sheets:null};
+    return{msg:'יובאו '+res.added+' תיקים'+(items.filter(x=>x.data.pre).length?' ('+items.filter(x=>x.data.pre).length+' כבר מלאים ומסומנים כנבדקו, בלי השפעה על הסטטיסטיקה)':'')+(exist?'. '+exist+' כבר קיימים':'')+dm+(res.failed?'. נכשלו '+res.failed+' (אפשר לייבא שוב)':''),sheets:sheets.length?sheets:null};
   }catch(e){return{msg:'לא הצלחתי לקרוא את הקובץ. ודאי שזה קובץ אקסל (xlsx) תקין',sheets:null}}
 }
 function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
   const[q,setQ]=useState('');const[fl,setFl]=useState({});const[pop,setPop]=useState(null);const[mine,setMine]=useState(false);const[msg,setMsg]=useState('');const[busy,setBusy]=useState(false);const[dup,setDup]=useState(null);const[lim,setLim]=useState(200);
-  const[asgOpen,setAsgOpen]=useState(false);const[sel,setSel]=useState([]);
+  const[asgOpen,setAsgOpen]=useState(false);const[al,setAl]=useState([{n:'',c:''}]);
   const box=useRef(null);const go=top=>{const b=box.current;if(b)b.scrollTo({top:top?0:b.scrollHeight,behavior:'smooth'})};
   const columns=meta?meta.columns:[];
   const asgCell=r=>isAdmin?html`<select aria-label="שינוי הקצאה" className="inp" value=${r.assignee||''} onChange=${e=>Store.updDoc('mrows',r.id,{assignee:e.target.value})}><option value="">—</option>${[...new Set([...names,r.assignee].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'he')).map(n=>html`<option key=${n}>${n}</option>`)}</select>`:(r.assignee||html`<${Dash}/>`);
@@ -1354,7 +1356,7 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
   const sorted=rows.slice().sort((a,b)=>(a.ts||0)-(b.ts||0));
   const shown=sorted.filter(r=>(!mine||r.assignee===me)&&(!q.trim()||(r.cells||[]).some(c=>String(c).includes(q.trim())))&&cols.every(([k,,g])=>!fl[k]||fl[k].includes(String(g(r)))));
   const active=Object.keys(fl).filter(k=>fl[k]);
-  const free=sorted.filter(r=>!r.assignee);
+  const free=sorted.filter(r=>!r.assignee&&!r.checked);
   const valsOf=k=>{const g=cols.find(c=>c[0]===k)[2];return[...new Set(sorted.map(r=>String(g(r))))].sort((a,b)=>a.localeCompare(b,'he',{numeric:true}))};
   const setCol=(k,v)=>{setLim(200);setFl(p=>{const n={...p};if(v)n[k]=v;else delete n[k];return n})};
   const openPop=(k,t,e)=>{const b=e.currentTarget.getBoundingClientRect();setPop({k,title:t,top:b.bottom+4,left:Math.max(8,Math.min(b.left,window.innerWidth-270))})};
@@ -1385,14 +1387,14 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
     }else setMsg('התיק סומן כנבדק');
   };
   const runAssign=async()=>{
-    const chosen=names.filter(n=>sel.includes(n));
-    let pos=0;const patches=[],sum=[];
-    chosen.forEach(n=>{const take=free.slice(pos,pos+20);pos+=take.length;take.forEach(r=>patches.push({id:r.id,patch:{assignee:n}}));sum.push(n+' '+take.length)});
-    setAsgOpen(false);setSel([]);
+    const plan=al.map(x=>({n:x.n,c:parseInt(x.c,10)})).filter(x=>x.n&&x.c>0);
+    if(!plan.length){setMsg('יש לבחור שם בת וכמות תיקים (מספר חיובי)');return}
+    let pos=0;const patches=[],sum=[],short=[];
+    plan.forEach(({n,c})=>{const take=free.slice(pos,pos+c);pos+=take.length;take.forEach(r=>patches.push({id:r.id,patch:{assignee:n}}));sum.push(n+' '+take.length);if(take.length<c)short.push(n)});
     if(!patches.length){setMsg('אין תיקים פנויים להקצאה');return}
-    setBusy(true);setMsg('מקצה…');
+    setAsgOpen(false);setAl([{n:'',c:''}]);setBusy(true);setMsg('מקצה…');
     const res=await Store.bulkUpd('mrows',patches,n=>setMsg('מקצה… '+n+' מתוך '+patches.length));
-    setBusy(false);setMsg('הוקצו: '+sum.join(', ')+(res.failed?'. נכשלו '+res.failed:''));
+    setBusy(false);setMsg('הוקצו לעמודה ״שם בודקת מבקרת״: '+sum.join(', ')+(short.length?'. לא היו מספיק תיקים פנויים עבור: '+short.join(', '):'')+(res.failed?'. נכשלו '+res.failed:''));
   };
   const fbtn=(k,t)=>html`<button type="button" aria-label=${'סינון '+t} title=${'סינון '+t} onClick=${e=>openPop(k,t,e)} style=${{border:'1px solid '+(fl[k]?'var(--c1)':'var(--line)'),background:fl[k]?'var(--c1)':'var(--card)',color:fl[k]?'var(--lbl)':'var(--muted)',borderRadius:6,padding:'2px 4px',cursor:'pointer',display:'inline-flex'}}><${FunnelIco}/></button>`;
   return html`<section className="card"><h2 className="font-bold mb-1">${title}</h2>
@@ -1409,16 +1411,17 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
       const cell=(lk&&!ed)?html`<span className="t3v">${v}</span>`:(j===meta.statusCol?html`<select aria-label=${c} className="inp" value=${['תקין','לא תקין'].includes(v)?v:''} onChange=${e=>upd(r,j,e.target.value)}><option value="" disabled hidden>בחרי</option><option>תקין</option><option>לא תקין</option></select>`:html`<input aria-label=${c} title=${v} className="inp" defaultValue=${v} key=${r.id+j+'|'+v} onBlur=${e=>{if(e.target.value!==v)upd(r,j,e.target.value)}}/>`);
       return html`<td key=${j}>${cell}</td>`})}
      <td>${asgCell(r)}</td><td>${r.checkDate||html`<${Dash}/>`}</td>
-     <td style=${{textAlign:'center'}}>${r.checked?html`<span className="chip ok t3chip" title=${'נבדק על ידי '+r.checkedBy}>✓ ${r.checkedBy}</span>`:html`<button className="btn btn-p" style=${{padding:'2px 10px'}} onClick=${()=>check(r)}>בדוק</button>`}</td></tr>`):html`<tr><td colSpan=${columns.length+4} style=${{color:'var(--muted)'}}>אין תיקים להצגה</td></tr>`}</tbody></table></div>
+     <td style=${{textAlign:'center'}}>${r.checked?html`<span className="chip ok t3chip" title=${r.pre?'תיק שהיה מלא בקובץ שהועלה (לא נספר בסטטיסטיקה)':'נבדק על ידי '+r.checkedBy}>✓ ${r.pre?'נבדק':r.checkedBy}</span>`:html`<button className="btn btn-p" style=${{padding:'2px 10px'}} onClick=${()=>check(r)}>בדוק</button>`}</td></tr>`):html`<tr><td colSpan=${columns.length+4} style=${{color:'var(--muted)'}}>אין תיקים להצגה</td></tr>`}</tbody></table></div>
     <div className="t3nav"><button type="button" title="לתחילת הטבלה" aria-label="לתחילת הטבלה" onClick=${()=>go(true)}>↑</button><button type="button" title="לסוף הטבלה" aria-label="לסוף הטבלה" onClick=${()=>go(false)}>↓</button></div></div>`}
    ${shown.length>lim&&html`<div className="mt-3"><button className="btn" onClick=${()=>setLim(lim+200)}>הצג עוד</button></div>`}
    ${pop&&html`<${ColFilter} title=${pop.title} vals=${valsOf(pop.k)} sel=${fl[pop.k]} pos=${pop} onChange=${v=>setCol(pop.k,v)} onClose=${()=>setPop(null)}/>`}
    ${asgOpen&&html`<div role="dialog" aria-modal="true" aria-label="הקצאת תיקים" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.5)',zIndex:50}} onClick=${()=>setAsgOpen(false)}>
     <div className="card w-full max-w-md space-y-3" style=${{maxHeight:'90vh',overflow:'auto'}} onClick=${e=>e.stopPropagation()}>
      <h3 className="text-lg font-bold">הקצאת תיקים: ${title}</h3>
-     <p className="text-sm" style=${{color:'var(--muted)'}}>תיקים פנויים (בלי שם בודקת מבקרת): ${free.length}. כל בת שתסומן תקבל עד 20 תיקים פנויים. מה שיישאר יישאר ללא הקצאה.</p>
-     <div className="flex flex-col gap-1">${names.map(n=>html`<label key=${n} className="flex items-center gap-2 py-1"><input type="checkbox" checked=${sel.includes(n)} onChange=${()=>setSel(sel.includes(n)?sel.filter(x=>x!==n):[...sel,n])}/>${n}</label>`)}</div>
-     <div className="flex gap-2 justify-end"><button className="btn" onClick=${()=>setAsgOpen(false)}>ביטול</button><button className="btn btn-p" disabled=${!sel.length} onClick=${runAssign}>הקצאה</button></div>
+     <p className="text-sm" style=${{color:'var(--muted)'}}>תיקים פנויים (בלי שם בודקת מבקרת ושעוד לא נבדקו): <b>${free.length}</b>. לכל בת בוחרים כמות. התיקים נרשמים בעמודה ״שם בודקת מבקרת״ בשורות הפנויות בלבד, לפי הסדר, ושורות שכבר הוקצו לא משתנות.</p>
+     ${al.map((x,i)=>html`<div key=${i} className="flex flex-wrap items-center gap-2"><select aria-label="שם בת" className="inp" value=${x.n} onChange=${e=>setAl(al.map((y,k)=>k===i?{...y,n:e.target.value}:y))}><option value="">בחרי בת</option>${names.map(n=>html`<option key=${n}>${n}</option>`)}</select><input aria-label="כמות תיקים" inputMode="numeric" className="inp" style=${{width:110}} placeholder="כמות תיקים" value=${x.c} onChange=${e=>setAl(al.map((y,k)=>k===i?{...y,c:e.target.value.replace(/\D/g,'')}:y))}/>${al.length>1&&html`<button className="btn" style=${{padding:'4px 10px'}} aria-label="הסרת שורה" onClick=${()=>setAl(al.filter((_,k)=>k!==i))}>✕</button>`}</div>`)}
+     <div><button className="btn" onClick=${()=>setAl([...al,{n:'',c:''}])}>+ בת נוספת</button></div>
+     <div className="flex gap-2 justify-end"><button className="btn" onClick=${()=>setAsgOpen(false)}>ביטול</button><button className="btn btn-p" disabled=${busy} onClick=${runAssign}>הקצאה</button></div>
     </div></div>`}</section>`;
 }
 function MonthsPage({me,isAdmin,names,months,mrows,olds,third}){
