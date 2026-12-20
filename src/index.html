@@ -743,8 +743,10 @@ function CatCases({cat,fm,names}){
     <tbody>${rows.slice(0,lim).map((x,i)=>html`<tr key=${i+'|'+x.date+'|'+x.num}><td>${i+1}</td><td className="font-medium">${x.num}</td><td>${x.rid||html`<${Dash}/>`}</td><td>${x.dest||html`<${Dash}/>`}</td><td>${full(x)}</td><td>${x.name}</td><td>${x.date}</td></tr>`)}</tbody></table></div>
     ${rows.length>lim&&html`<button className="btn mt-2" onClick=${()=>setLim(lim+200)}>הצג עוד</button>`}`}</section>`;
 }
-function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows:mrowsAll,months}){
+function Dashboard({reqs,olds,names:namesTeam,day,man,att,third,pages,prows,me,mrows:mrowsAll,months}){
   const mrows=mrowsAll.filter(r=>!r.pre);
+  /* גם מנהלות/שמות שאינם ברשימת הצוות, אם הזינו או העלו תיקים בקטגוריות, נכללים בגרף ובסיכום */
+  const names=[...new Set([...namesTeam,...man.filter(m=>(+m.direct||0)+(+m.g12||0)+(+m.change||0)>0).map(m=>m.name).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'he'));
   const[view,setView]=useState('graphs');
   const[attOpen,setAttOpen]=useState(false);const[impOpen,setImpOpen]=useState(false);
   const[from,setFrom]=useState(day);const[to,setTo]=useState(day);const[drawer,setDrawer]=useState(false);const[xm,setXm]=useState('');
@@ -851,9 +853,9 @@ function Dashboard({reqs,olds,names,day,man,att,third,pages,prows,me,mrows:mrows
      <tbody>${tbl.map((r,i)=>html`<tr key=${r.id}><td>${i+1}</td><td className="font-medium">${r.num}</td><td>${r.first}</td><td>${r.second||html`<${Dash}/>`}</td><td><${Chip} s=${r.status}/></td><td>${r.dest||html`<${Dash}/>`}</td><td>${r.note||html`<${Dash}/>`}</td><td>${r.date}</td></tr>`)}</tbody></table></div></section>
    ${CAT_LIST.map(([c])=>html`<${CatCases} key=${c} cat=${c} fm=${fm} names=${names}/>`)}
    </div>`}
-   ${drawer&&html`<${UsersDrawer} names=${names} onClose=${()=>setDrawer(false)}/>`}
-   ${attOpen&&html`<${AttendanceDrawer} names=${names} att=${att} day=${day} onClose=${()=>setAttOpen(false)}/>`}
-   ${impOpen&&html`<${ImportWizard} me=${me} reqs=${reqs} olds=${olds} third=${third} pages=${pages} prows=${prows} names=${names} onClose=${()=>setImpOpen(false)}/>`}</div>`;
+   ${drawer&&html`<${UsersDrawer} names=${namesTeam} onClose=${()=>setDrawer(false)}/>`}
+   ${attOpen&&html`<${AttendanceDrawer} names=${namesTeam} att=${att} day=${day} onClose=${()=>setAttOpen(false)}/>`}
+   ${impOpen&&html`<${ImportWizard} me=${me} reqs=${reqs} olds=${olds} third=${third} pages=${pages} prows=${prows} names=${namesTeam} onClose=${()=>setImpOpen(false)}/>`}</div>`;
 }
 
 /* ---- ייבוא ותיקים: פונקציות משותפות ---- */
