@@ -866,6 +866,8 @@ const distribute=(n,list)=>{const k=list.length;if(!k)return[];const base=Math.f
 const tally=arr=>{const m={};arr.forEach(n=>{if(n)m[n]=(m[n]||0)+1});return Object.entries(m).map(([n,c])=>n+' '+c).join(', ')};
 /* עמודות הקובץ החודשי שמוצגות בטבלה (שאר העמודות נשמרות אבל לא מוצגות) */
 const MSTEMS=['מזהה','מספרבקשה','דרגה','הגשה','תחילתזכאות','סיוםזכאות','מצבמשפחתי','שםבעלים','שונהלאחרונה','בוצעהבדיקה','בודקתמבקרת','תאריךבדיקה','תקין','ערךראשוני','ערךלתיקון','הער'];
+const MSHOW=['מזהה','מספרבקשה','בודקתמבקרת','תאריךבדיקה','תקין','ערךראשוני','ערךלתיקון','הער'];
+const mShow=h=>{const n=nk(h);return !!n&&MSHOW.some(x=>n.includes(x))};
 const mHit=h=>{const n=nk(h);return !!n&&MSTEMS.some(x=>n.includes(x))};
 async function readGrid(file,multi){
   const wb=await readWb(file),ws=wb.Sheets[wb.SheetNames[0]];
@@ -969,6 +971,7 @@ const COLST=[['num','מס׳ בקשה',r=>r.num],['first','בודקת ראשונ�
 const CANON=[
  ['num','מזהה בקשה','',8,0],
  ['chk2','בודקת מבקרת','בדיקה שנייה',8,1],
+ ['d2','תאריך בדיקה בודקת מבקרת','בדיקה שנייה',7,1],
  ['p1a','הכנסה ראשונית','הורה 1',6,2],['p1b','לתיקון (ממוצעת)','הורה 1',6,2],
  ['p2a','הכנסה ראשונית','הורה 2',6,3],['p2b','לתיקון (ממוצעת)','הורה 2',6,3],
  ['note2','הערה','בדיקה שנייה',9,1],
@@ -991,6 +994,7 @@ function matchCanon(cols,grp){
     if(!n)return;const G=g(j);const isNote=n==='הערה'||n==='הערות';
     if(c.num===undefined&&(n.includes('מזהה')||n.includes('מספרבקשה'))){c.num=j;return}
     if(n.includes('בודקת')&&n.includes('שלישית')){setk('third',j);third=true;return}
+    if(n.includes('מבקרת')&&n.includes('תאריך')){setk('d2',j);return}
     if(n.includes('מבקרת')){setk('chk2',j);return}
     if(!third&&n.includes('ערך')&&n.includes('הכנסהחודשית')){
       const init=n.includes('ראשוני');let p=(G.includes('הורה2')||n.includes('הורה2'))?2:(G.includes('הורה1')||n.includes('הורה1'))?1:0;
@@ -1383,7 +1387,7 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
   const box=useRef(null);const go=top=>{const b=box.current;if(b)b.scrollTo({top:top?0:b.scrollHeight,behavior:'smooth'})};
   const columns=meta?meta.columns:[];
   const asgCell=r=>isAdmin?html`<select aria-label="שינוי הקצאה" className="inp" value=${r.assignee||''} onChange=${e=>Store.updDoc('mrows',r.id,{assignee:e.target.value})}><option value="">—</option>${[...new Set([...names,r.assignee].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'he')).map(n=>html`<option key=${n}>${n}</option>`)}</select>`:(r.assignee||html`<${Dash}/>`);
-  const shownJ=(()=>{const a=columns.map((c,j)=>mHit(c)?j:-1).filter(j=>j>=0);return a.length>=5?a:columns.map((_,j)=>j)})();
+  const shownJ=(()=>{const a=columns.map((c,j)=>mShow(c)?j:-1).filter(j=>j>=0);return a.length>=5?a:columns.map((_,j)=>j)})();
   const VIS=(()=>{const sc=meta?meta.statusCol:-1;const mk=j=>({k:'c'+j,j});if(sc<0)return[...shownJ.map(mk),{k:'asg'},{k:'dt'}];return[...shownJ.filter(j=>j<sc).map(mk),{k:'asg'},{k:'dt'},...shownJ.filter(j=>j>=sc).map(mk)]})();
   const vLabel=v=>v.k==='asg'?'שם בודקת מבקרת':v.k==='dt'?'תאריך בדיקה בודקת מבקרת':columns[v.j];
   const vKey=v=>v.k;
@@ -1417,6 +1421,7 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
       Object.keys(cn).forEach(k=>{if(['third','d3'].includes(k)||mc[k]===undefined)return;if(!cells[cn[k]])cells[cn[k]]=String((r.cells||[])[mc[k]]||'')});
       if(cn.num!==undefined)cells[cn.num]=num;
       if(cn.chk2!==undefined)cells[cn.chk2]=r.assignee||me;
+      if(cn.d2!==undefined)cells[cn.d2]=d.split('-').reverse().join('/');
       if(cn.s2!==undefined)cells[cn.s2]='לא תקין';
       if(cn.note2!==undefined&&note)cells[cn.note2]=note;
       const c=await Store.setDoc('third',safeId(num),{num,src:'import',cells,lockc:cells.map(x=>!!x),first:g(meta.firstCol),second:r.assignee||g(meta.secondCol)||me,st2:'לא תקין',inc1:'',inc2:'',third:'',st3:'לא נבדק',note,d3:'',lock:{note:!!note},ts:Date.now()});
