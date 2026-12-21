@@ -24,6 +24,16 @@ function createWindow() {
   Menu.setApplicationMenu(null);
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
+  /* תפריט לחצן ימני: העתקה / גזירה / הדבקה / בחירת הכל */
+  win.webContents.on('context-menu', (e, p) => {
+    const t = [];
+    if (p.isEditable) {
+      t.push({ label: 'גזירה', role: 'cut', enabled: p.editFlags.canCut }, { label: 'העתקה', role: 'copy', enabled: p.editFlags.canCopy }, { label: 'הדבקה', role: 'paste', enabled: p.editFlags.canPaste }, { type: 'separator' }, { label: 'בחירת הכל', role: 'selectAll' });
+    } else if (p.selectionText && p.selectionText.trim()) {
+      t.push({ label: 'העתקה', role: 'copy' }, { type: 'separator' }, { label: 'בחירת הכל', role: 'selectAll' });
+    }
+    if (t.length) Menu.buildFromTemplate(t).popup({ window: win });
+  });
   win.loadURL('app://local/index.html');
   win.on('closed', () => { win = null; });
 }
