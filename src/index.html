@@ -1078,7 +1078,10 @@ function thirdRows(olds,third){
   const virt=r=>M.columns.map((_,j)=>j===det.num?r.num:j===det.first?r.first:j===det.second?r.second:j===det.st1?r.st1:j===det.st2?r.st2:j===det.note?r.note:j===det.inc1?r.inc1:j===det.inc2?r.inc2:'');
   const mk=(id,src,b,t)=>{
     const r={id,src,num:b.num,first:b.first||'',second:b.second||'',st1:t.st1||'',st2:b.st2,inc1:t.inc1||'',inc2:t.inc2||'',third:t.third||'',chk:!!t.chk,pre:!!t.pre,st3:t.st3||'לא נבדק',note:t.note!=null?t.note:(b.note||''),ts:t.ts||b.ts||0,lock:t.lock||{},d3:t.d3||''};
-    if(src==='import'&&Array.isArray(t.cells)){r.cells=M.columns.map((_,j)=>String(t.cells[j]==null?'':t.cells[j]));r.lockc=t.lockc||[]}
+    if(src==='import'&&Array.isArray(t.cells)){
+      r.cells=M.columns.map((_,j)=>{let v=String(t.cells[j]==null?'':t.cells[j]);if(/תאריך/.test(M.columns[j])){const d=xlDate(v);if(d)v=String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+'/'+d.getUTCFullYear()}return v});r.lockc=t.lockc||[];
+      /* ״תקין/לא תקין בדיקה 2״ ריק = התיק עוד לא נבדק, ולכן כפתור ״נבדק״ פתוח גם אם הקובץ הגיע עם סימון ישן */
+      const s2=(M.canon||{}).s2;if(r.pre&&s2!==undefined&&!String(r.cells[s2]||'').trim()){r.pre=false;r.chk=false}}
     else{r.cells=virt(r);r.lockc=r.cells.map(()=>true)}
     return r};
   const hid=new Set(((Store.get()||{}).thirdCfg||{}).hiddenNums||[]);
@@ -1127,7 +1130,7 @@ async function importThirdFile(file,existing,onProg,assign){
       if(existing.has(n)){existRows.push([n,list.map(b=>b.row).join(', ')]);return}
       const b=list[0],cells=idx.map(j=>cell(b.r,j)),gv=k=>det[k]!==undefined?cells[det[k]]||'':'';
       const st3=ST(gv('st3')),th=gv('third');
-      items.push({id:safeId(n),data:{num:n,src:'import',cells,lockc:cells.map(c=>!!c),first:gv('first'),second:gv('second'),st1:['תקין','לא תקין'].includes(gv('st1'))?gv('st1'):'',st2:gv('st2')?ST(gv('st2')):'',inc1:gv('inc1'),inc2:gv('inc2'),third:th,st3,note:gv('note'),...(()=>{const dj=(M.canon||{}).d3;const pre=st3!=='לא נבדק'||(dj!==undefined&&dj>=0&&!!String(cells[dj]||'').trim());return pre?{pre:true,chk:true,d3:''}:{d3:''}})(),lock:{third:!!th,st3:st3!=='לא נבדק'},ts:base+items.length}});
+      items.push({id:safeId(n),data:{num:n,src:'import',cells,lockc:cells.map(c=>!!c),first:gv('first'),second:gv('second'),st1:['תקין','לא תקין'].includes(gv('st1'))?gv('st1'):'',st2:gv('st2')?ST(gv('st2')):'',inc1:gv('inc1'),inc2:gv('inc2'),third:th,st3,note:gv('note'),...(()=>{const dj=(M.canon||{}).d3;const sj=(M.canon||{}).s2;const pre=st3!=='לא נבדק'||(sj!==undefined&&sj>=0&&!!String(cells[sj]||'').trim());return pre?{pre:true,chk:true,d3:''}:{d3:''}})(),lock:{third:!!th,st3:st3!=='לא נבדק'},ts:base+items.length}});
     });
     let asg='';
     if(assign&&assign.length){const el=items.filter(it=>!it.data.third),ow=distribute(el.length,assign);el.forEach((it,i)=>{it.data.third=ow[i]});asg=tally(ow)}
