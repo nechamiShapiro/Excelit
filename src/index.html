@@ -864,14 +864,27 @@ const readWb=async f=>XLSX.read(await f.arrayBuffer(),{type:'array'});
 const isNumHdr=h=>{const n=nk(h);return n.includes('מספר')||n.includes('מס')||n.includes('בקשה')||/^(id|#|no|request)/i.test(n)};
 const distribute=(n,list)=>{const k=list.length;if(!k)return[];const base=Math.floor(n/k),extra=n%k,out=[];list.forEach((nm,i)=>{const c=base+(i<extra?1:0);for(let j=0;j<c;j++)out.push(nm)});return out};
 const tally=arr=>{const m={};arr.forEach(n=>{if(n)m[n]=(m[n]||0)+1});return Object.entries(m).map(([n,c])=>n+' '+c).join(', ')};
-async function readGrid(file){
+/* עמודות הקובץ החודשי שמוצגות בטבלה (שאר העמודות נשמרות אבל לא מוצגות) */
+const MSTEMS=['מזהה','מספרבקשה','דרגה','הגשה','תחילתזכאות','סיוםזכאות','מצבמשפחתי','שםבעלים','שונהלאחרונה','בוצעהבדיקה','בודקתמבקרת','תאריךבדיקה','תקין','ערךראשוני','ערךלתיקון','הער'];
+const mHit=h=>{const n=nk(h);return !!n&&MSTEMS.some(x=>n.includes(x))};
+async function readGrid(file,multi){
   const wb=await readWb(file),ws=wb.Sheets[wb.SheetNames[0]];
   const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:''}).map(r=>r.map(c=>String(c).trim()));
   const off=ws['!ref']?XLSX.utils.decode_range(ws['!ref']).s.r:0;
-  const hi=A.findIndex(r=>r.some(c=>c));
+  let hi=A.findIndex(r=>r.some(c=>c));
   if(hi<0)return{headers:[],rows:[],rowNums:[]};
+  let grp=[];
+  if(multi){/* כותרת בכמה שורות: שורת הכותרות האמיתית היא זו שמכילה הכי הרבה שמות עמודות מוכרים */
+    let best=-1,bs=0;A.slice(0,12).forEach((r,i)=>{const sc=r.filter(mHit).length;if(sc>bs){bs=sc;best=i}});
+    if(best>=0&&bs>=3){const rowsAbove=A.slice(hi,best).filter(r=>r.some(c=>c));
+      grp=A[best].map((_,j)=>{let g='';rowsAbove.forEach(r=>{let last='';for(let k=0;k<=j;k++)if(r[k])last=r[k];if(last)g=last});return g});
+      hi=best}}
   const body=A.slice(hi+1).map((r,i)=>({r,row:off+hi+i+2})).filter(x=>x.r.some(c=>c));
-  return{headers:A[hi].map((h,j)=>h||('עמודה '+(j+1))),rows:body.map(x=>x.r),rowNums:body.map(x=>x.row)};
+  let heads=A[hi].map((h,j)=>h||('עמודה '+(j+1)));
+  if(multi){const cnt={};heads.forEach(h=>cnt[h]=(cnt[h]||0)+1);
+    heads=heads.map((h,j)=>cnt[h]>1&&grp[j]?grp[j]+': '+h:h);
+    const seen={};heads=heads.map(h=>{seen[h]=(seen[h]||0)+1;return seen[h]>1?h+' ('+seen[h]+')':h})}
+  return{headers:heads,rows:body.map(x=>x.r),rowNums:body.map(x=>x.row)};
 }
 /* מאתר מספרי בקשה שחוזרים בקובץ ומכין את גיליון הכפילויות */
 function dupScan(wb){
@@ -1333,11 +1346,13 @@ function ImportWizard({me,reqs,olds,third,pages,prows,names,onClose}){
 
 /* ---- בדיקה לפי חודשים ---- */
 const MONTHS=[['aug','תיקי אוגוסט'],['sep','תיקי ספטמבר'],['oct','תיקי אוקטובר']];
-const detectCols=cols=>({numCol:cols.findIndex(isNumHdr),statusCol:cols.findIndex(h=>{const n=nk(h);return n.includes('סטטוס')||n.includes('תקין')}),firstCol:cols.findIndex(h=>nk(h).includes('ראשונ')),secondCol:cols.findIndex(h=>{const n=nk(h);return n.includes('שני')&&!n.includes('מבקרת')}),noteCol:cols.findIndex(h=>nk(h).includes('הער'))});
+const detectCols=cols=>{const mz=cols.findIndex(h=>nk(h).includes('מזהה'));return{numCol:mz>=0?mz:cols.findIndex(isNumHdr),statusCol:cols.findIndex(h=>{const n=nk(h);return n.includes('סטטוס')||n.includes('תקין')}),firstCol:cols.findIndex(h=>{const n=nk(h);return n.includes('בודקת')&&n.includes('ראשונ')}),secondCol:cols.findIndex(h=>{const n=nk(h);return n.includes('בודקת')&&n.includes('שני')&&!n.includes('מבקרת')}),noteCol:cols.findIndex(h=>nk(h).includes('הער'))}};
+const xlDate=v=>{const x=Number(v);if(!/^\d{5}(\.\d+)?$/.test(String(v).trim())||x<20000||x>80000)return null;return new Date(Math.round((x-25569)*86400000))};
 async function importMonthFile(file,mid,meta,mrows,onProg){
   try{
-    const g=await readGrid(file);
+    const g=await readGrid(file,true);
     if(!g.headers.length||!g.rows.length)return{msg:'הקובץ ריק',sheets:null};
+    g.rows=g.rows.map(r=>r.map((c,j)=>{if(!/תאריך/.test(g.headers[j]||''))return c;const d=xlDate(c);return d?d.getUTCDate()+'.'+(d.getUTCMonth()+1)+'.'+d.getUTCFullYear():c}));
     const asgIdx=g.headers.findIndex(h=>{const n=nk(h);return n.includes('בודקתמבקרת')&&!n.includes('תאריך')});
     const dtIdx=g.headers.findIndex(h=>nk(h).includes('תאריךבדיקה'));
     const cols=meta?meta.columns:g.headers.filter((_,j)=>j!==asgIdx&&j!==dtIdx);
@@ -1357,18 +1372,19 @@ async function importMonthFile(file,mid,meta,mrows,onProg){
     const base=Date.now();
     if(!meta){const ok=await Store.setDoc('months',mid,{columns:cols,...det,...(()=>{const d=detectCols(cols);return{statusCol:d.statusCol,firstCol:d.firstCol,secondCol:d.secondCol,noteCol:d.noteCol}})(),ts:base});if(!ok.ok)return{msg:'שמירת מבנה הטבלה נכשלה, נסי שוב',sheets:null}}
     const sc=meta?meta.statusCol:detectCols(cols).statusCol;
-    const items=kept.map((r,i)=>{const cells=idx.map(j=>j>=0?(r[j]||''):'');const pre=sc>=0&&['תקין','לא תקין'].includes(String(cells[sc]).trim());return{id:mid+'_'+(base+i).toString(36),data:{mid,cells,lock:cells.map(c=>!!c),assignee:asgIdx>=0?(r[asgIdx]||''):'',checkDate:dtIdx>=0?(r[dtIdx]||''):'',checked:pre,pre,checkedBy:'',ts:base+i}}});
+    const items=kept.map((r,i)=>{const cells=idx.map(j=>j>=0?(r[j]||''):'');const pre=sc>=0&&['תקין','לא תקין'].includes(String(cells[sc]).trim());return{id:mid+'_'+(base+i).toString(36),data:{mid,cells,lock:cells.map(c=>!!c),assignee:asgIdx>=0?(r[asgIdx]||''):'',checkDate:dtIdx>=0?(()=>{const m=String(r[dtIdx]||'').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):(r[dtIdx]||'')})():'',checked:pre,pre,checkedBy:'',ts:base+i}}});
     const res=await Store.bulk('mrows',items,n=>onProg&&onProg(n,items.length));
     return{msg:'יובאו '+res.added+' תיקים'+(items.filter(x=>x.data.pre).length?' ('+items.filter(x=>x.data.pre).length+' כבר מלאים ומסומנים כנבדקו, בלי השפעה על הסטטיסטיקה)':'')+(exist?'. '+exist+' כבר קיימים':'')+dm+(res.failed?'. נכשלו '+res.failed+' (אפשר לייבא שוב)':''),sheets:sheets.length?sheets:null};
   }catch(e){return{msg:'לא הצלחתי לקרוא את הקובץ. ודאי שזה קובץ אקסל (xlsx) תקין',sheets:null}}
 }
 function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
   const[q,setQ]=useState('');const[fl,setFl]=useState({});const[pop,setPop]=useState(null);const[mine,setMine]=useState(false);const[msg,setMsg]=useState('');const[busy,setBusy]=useState(false);const[dup,setDup]=useState(null);const[lim,setLim]=useState(200);
-  const[asgOpen,setAsgOpen]=useState(false);const[al,setAl]=useState([{n:'',c:''}]);
+  const[delAsk,setDelAsk]=useState(false);const[asgOpen,setAsgOpen]=useState(false);const[al,setAl]=useState([{n:'',c:''}]);
   const box=useRef(null);const go=top=>{const b=box.current;if(b)b.scrollTo({top:top?0:b.scrollHeight,behavior:'smooth'})};
   const columns=meta?meta.columns:[];
   const asgCell=r=>isAdmin?html`<select aria-label="שינוי הקצאה" className="inp" value=${r.assignee||''} onChange=${e=>Store.updDoc('mrows',r.id,{assignee:e.target.value})}><option value="">—</option>${[...new Set([...names,r.assignee].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'he')).map(n=>html`<option key=${n}>${n}</option>`)}</select>`:(r.assignee||html`<${Dash}/>`);
-  const VIS=[...columns.map((c,j)=>({k:'c'+j,j})),{k:'asg'},{k:'dt'}];
+  const shownJ=(()=>{const a=columns.map((c,j)=>mHit(c)?j:-1).filter(j=>j>=0);return a.length>=5?a:columns.map((_,j)=>j)})();
+  const VIS=(()=>{const sc=meta?meta.statusCol:-1;const mk=j=>({k:'c'+j,j});if(sc<0)return[...shownJ.map(mk),{k:'asg'},{k:'dt'}];return[...shownJ.filter(j=>j<sc).map(mk),{k:'asg'},{k:'dt'},...shownJ.filter(j=>j>=sc).map(mk)]})();
   const vLabel=v=>v.k==='asg'?'שם בודקת מבקרת':v.k==='dt'?'תאריך בדיקה בודקת מבקרת':columns[v.j];
   const vKey=v=>v.k;
   const cols=[...columns.map((c,j)=>['c'+j,c,r=>String((r.cells||[])[j]||'')||'(ריק)']),['asg','שם בודקת מבקרת',r=>r.assignee||'(ריק)'],['dt','תאריך בדיקה בודקת מבקרת',r=>r.checkDate||'(ריק)']];
@@ -1397,6 +1413,8 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
       /* מיפוי לפי שמות העמודות אל טבלת הבדיקות השלישיות */
       const TM=thirdMeta(),cn=TM.canon||{};const used=new Set();
       const cells=TM.columns.map(cname=>{const k=columns.findIndex((c,x)=>nk(c)===nk(cname)&&!used.has(x));if(k>=0){used.add(k);return String((r.cells||[])[k]||'')}return''});
+      const mc=matchCanon(columns);
+      Object.keys(cn).forEach(k=>{if(['third','d3'].includes(k)||mc[k]===undefined)return;if(!cells[cn[k]])cells[cn[k]]=String((r.cells||[])[mc[k]]||'')});
       if(cn.num!==undefined)cells[cn.num]=num;
       if(cn.chk2!==undefined)cells[cn.chk2]=r.assignee||me;
       if(cn.s2!==undefined)cells[cn.s2]='לא תקין';
@@ -1419,7 +1437,8 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
   return html`<section className="card"><h2 className="font-bold mb-1">${title}</h2>
    <div className="flex flex-wrap items-center gap-3 mb-1">
     ${isAdmin&&html`<div className="flex gap-3"><label className="btn btn-p" style=${{opacity:busy?.5:1}}>העלאת אקסל<input type="file" accept=".xlsx,.xls,.csv" disabled=${busy} onChange=${onFile} style=${{display:'none'}}/></label>
-     <button className="btn" disabled=${busy||!free.length} onClick=${()=>setAsgOpen(true)}>הקצאת תיקים</button></div>`}
+     <button className="btn" disabled=${busy||!free.length} onClick=${()=>setAsgOpen(true)}>הקצאת תיקים</button>
+     ${meta&&(delAsk?html`<span className="inline-flex items-center gap-2"><b className="text-sm">למחוק את כל תיקי ${title} (${rows.length})?</b><button className="btn" style=${{color:'var(--bad)',fontWeight:700}} disabled=${busy} onClick=${async()=>{setDelAsk(false);setBusy(true);setMsg('מוחקת…');await Store.bulkDel('mrows',rows.map(r=>r.id));const d=await Store.delDoc('months',mid);setBusy(false);setMsg(d.ok?'האקסל של '+title+' נמחק. אפשר להעלות קובץ חדש':'המחיקה נכשלה, נסי שוב')}}>כן, מחיקה</button><button className="btn" onClick=${()=>setDelAsk(false)}>ביטול</button></span>`:html`<button className="btn" disabled=${busy} onClick=${()=>setDelAsk(true)}>מחיקת האקסל של החודש</button>`)}</div>`}
     <input aria-label="חיפוש" className="inp" placeholder="חיפוש בטבלה" value=${q} onChange=${e=>{setQ(e.target.value);setLim(200)}}/>
     <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked=${mine} onChange=${e=>{setMine(e.target.checked);setLim(200)}}/>רק התיקים שהוקצו לי</label>
     ${active.length>0&&html`<button className="btn" onClick=${()=>{setFl({});setLim(200)}}>נקה את כל הסינונים</button>`}</div>
