@@ -49,14 +49,6 @@ writeFileSync('public/fonts.css', css);
 
 copyFileSync('src/index.html', 'public/index.html');
 copyFileSync('src/favicon.svg', 'public/favicon.svg');
-<<<<<<< HEAD
+copyFileSync('src/tour.mp4', 'public/tour.mp4');
 writeFileSync('public/config.js', 'window.APP_CONFIG=' + JSON.stringify({ SUPABASE_URL: '/sb', SUPABASE_ANON_KEY: key }) + ';\n');
 console.log('נבנה בהצלחה');
-=======
-copyFileSync('src/tour.mp4', 'public/tour.mp4');
-writeFileSync(
-  'public/config.js',
-  'window.APP_CONFIG=' + JSON.stringify({ SUPABASE_URL: url, SUPABASE_ANON_KEY: key }) + ';\n'
-);
-console.log('נבנה בהצלחה: public/index.html + public/config.js');
->>>>>>> main
