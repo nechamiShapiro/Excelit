@@ -94,7 +94,7 @@ function useToday(){const[d,setD]=useState(today());useEffect(()=>{const id=setI
    כל הנתונים נשמרים בטבלה אחת: public.docs (collection, id, data jsonb).
    ===================================================================== */
 const CFG=window.APP_CONFIG||{};
-const APP_VERSION=4; /* מספר גרסה: מעלים ב-1 בכל שחרור. גילי יכולה לחסום גרסאות ישנות יותר (config/system.minVersion) */
+const APP_VERSION=5; /* מספר גרסה: מעלים ב-1 בכל שחרור. גילי יכולה לחסום גרסאות ישנות יותר (config/system.minVersion) */
 const sb=(window.supabase&&CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY)?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true},global:{headers:{'X-Client-Info':'excelit/'+APP_VERSION}}}):null;
 let _sessionResolve;const sessionReady=new Promise(r=>{_sessionResolve=r});
 function makeSupabaseDb(){
@@ -1511,18 +1511,19 @@ function SystemGate({user}){
   if(sys.disabled&&!owner)return html`<main className="min-h-screen flex items-center justify-center p-4" style=${{background:'linear-gradient(135deg,#0F1D33 0%,#14486B 55%,#0E7C7B 100%)'}}><div className="card max-w-md text-center"><div className="flex justify-center mb-3"><${Logo} s=${64}/></div><h1 className="font-bold text-xl mb-2">המערכת מושבתת זמנית</h1><p className="mb-4" style=${{color:'var(--muted)'}}>הגישה למערכת הושבתה על ידי הנהלת המערכת. אין צורך לעשות דבר. אפשר לנסות שוב מאוחר יותר או לפנות למנהלת.</p><div className="flex justify-center gap-2"><button className="btn btn-p" onClick=${load}>בדיקה מחדש</button><button className="btn" onClick=${()=>sb.auth.signOut()}>התנתקות</button></div></div></main>`;
   return html`<${SysCtx.Provider} value=${{sys,owner,setDisabled,setMinVersion,setDownloadUrl}}>${owner&&sys.disabled&&html`<div role="alert" style=${{background:'var(--bad)',color:'#fff',textAlign:'center',padding:'6px',fontWeight:700,position:'sticky',top:0,zIndex:60}}>המערכת מושבתת לכולם (רק את רואה אותה כרגע). להפעלה: לשונית ״חשבונות״</div>`}<${App} user=${user}/></${SysCtx.Provider}>`;
 }
-function TourVideo({onClose}){
-  const[src,setSrc]=useState('');const[err,setErr]=useState(false);
+function TourVideo({onClose,onWatched}){
+  const[src,setSrc]=useState('');const[err,setErr]=useState(false);const done=useRef(false);
+  const fin=()=>{if(!done.current){done.current=true;onWatched()}};
   useEffect(()=>{let u='',dead=false;
     fetch('tour.mp4').then(r=>{if(!r.ok)throw new Error('x');return r.arrayBuffer()}).then(b=>{if(dead)return;u=URL.createObjectURL(new Blob([b],{type:'video/mp4'}));setSrc(u)}).catch(()=>{if(!dead)setErr(true)});
     return()=>{dead=true;if(u)URL.revokeObjectURL(u)}},[]);
   return html`<div role="dialog" aria-modal="true" aria-label="סרטון הדרכה" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.65)',zIndex:90}}>
    <div className="card w-full" style=${{maxWidth:900}}>
-    <div className="flex items-center justify-between mb-2"><h2 className="text-xl font-bold">ברוכה הבאה! סרטון הדרכה קצר (כדקה וחצי)</h2><button className="btn" aria-label="סגירה" onClick=${onClose} style=${{padding:'4px 12px'}}>✕</button></div>
+    <div className="flex items-center justify-between mb-2"><h2 className="text-xl font-bold">ברוכה הבאה! סרטון הדרכה קצר (כדקה וחצי)</h2><button className="btn" aria-label="סגירה" onClick=${()=>onClose(err)} style=${{padding:'4px 12px'}}>✕</button></div>
     ${err?html`<div className="p-6 text-center" style=${{color:'var(--muted)'}}>לא הצלחנו לטעון את הסרטון כרגע. אפשר לסגור ולנסות שוב דרך הכפתור ״סרטון הדרכה״ למעלה.</div>`
-     :src?html`<video src=${src} controls autoPlay playsInline style=${{width:'100%',borderRadius:10,background:'#000',maxHeight:'70vh'}}></video>`
+     :src?html`<video src=${src} controls autoPlay playsInline onEnded=${fin} onTimeUpdate=${e=>{const v=e.target;if(v.duration&&v.currentTime/v.duration>=0.95)fin()}} style=${{width:'100%',borderRadius:10,background:'#000',maxHeight:'70vh'}}></video>`
      :html`<div className="p-10 text-center" style=${{color:'var(--muted)'}}>טוען את הסרטון…</div>`}
-    <div className="flex items-center justify-between mt-3 gap-3"><span className="text-sm" style=${{color:'var(--muted)'}}>אפשר לצפות שוב בכל זמן בכפתור ״סרטון הדרכה״ בראש העמוד.</span><button className="btn btn-p" onClick=${onClose}>סגירה והתחלת עבודה</button></div>
+    <div className="flex items-center justify-between mt-3 gap-3"><span className="text-sm" style=${{color:'var(--muted)'}}>החלון יופיע שוב בכל כניסה עד שתצפי בסרטון עד הסוף. אפשר לצפות שוב בקישור בתחתית העמוד.</span><button className="btn btn-p" onClick=${()=>onClose(err)}>סגירה</button></div>
    </div></div>`;
 }
 function App({user}){
@@ -1530,7 +1531,8 @@ function App({user}){
   const me=(user.app_metadata||{}).name||user.email||'';const[prof,setProf]=useState(false);const[tour,setTour]=useState(false);const[page,setPage]=useState(1);const[attForce,setAttForce]=useState(false);
   const{reqs,olds,man,att,third,pages,prows,months,mrows,names,status,canWrite,pres}=useStore();const day=useToday();
   const tourKey='excelit_tour_'+user.id;
-  const closeTour=async()=>{setTour(false);try{localStorage.setItem(tourKey,'1')}catch(e){}try{await sb.from('docs').upsert({collection:'tour',id:user.id,data:{name:me,ts:Date.now()},updated_at:new Date().toISOString()},{onConflict:'collection,id'})}catch(e){}};
+  const closeTour=async failed=>{setTour(false);if(failed===true)await markSeen()};
+  const markSeen=async()=>{try{localStorage.setItem(tourKey,'1')}catch(e){}try{await sb.from('docs').upsert({collection:'tour',id:user.id,data:{name:me,ts:Date.now()},updated_at:new Date().toISOString()},{onConflict:'collection,id'})}catch(e){}};
   useEffect(()=>{let dead=false;(async()=>{let seen=false;try{seen=localStorage.getItem(tourKey)==='1'}catch(e){}if(seen)return;
     try{const{data,error}=await sb.from('docs').select('id').eq('collection','tour').eq('id',user.id).maybeSingle();if(!error&&data){try{localStorage.setItem(tourKey,'1')}catch(e){}return}}catch(e){}
     if(!dead)setTour(true)})();return()=>{dead=true}},[user.id]);
@@ -1552,7 +1554,7 @@ function App({user}){
    ${needAtt&&!attForce&&html`<div role="alertdialog" aria-modal="true" aria-label="לא עדכנת נוכחות" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.55)',zIndex:45}}><div className="card w-full max-w-sm text-center space-y-3"><h2 className="text-xl font-bold">לא עדכנת נוכחות</h2><p style=${{color:'var(--muted)'}}>כדי להתחיל לעבוד יש לעדכן שעת כניסה בנוכחות. עד אז הכפתורים והשדות במערכת חסומים.</p><button className="btn btn-p" onClick=${()=>setAttForce(true)}>עדכון נוכחות</button></div></div>`}
    ${needAtt&&attForce&&html`<${AttendanceDrawer} names=${names} att=${att} day=${day} focusName=${me} onClose=${()=>setAttForce(false)}/>`}
    ${prof&&html`<${ProfileModal} user=${user} me=${me} onClose=${()=>setProf(false)}/>`}
-   ${tour&&html`<${TourVideo} onClose=${closeTour}/>`}
+   ${tour&&html`<${TourVideo} onClose=${closeTour} onWatched=${markSeen}/>`}
    ${admin&&html`<${ExpiryNotice}/>`}
    <${OnlineSide} pres=${pres} names=${names} meName=${me}/>
    <footer className="text-center text-sm py-6" style=${{color:'var(--muted)'}}>ExcelIt · אקסלית · פותח על ידי TNG · <button type="button" className="underline" style=${{background:'none',border:0,cursor:'pointer',color:'inherit',font:'inherit'}} onClick=${()=>setTour(true)}>סרטון הדרכה</button></footer>
