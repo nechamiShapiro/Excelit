@@ -94,7 +94,7 @@ function useToday(){const[d,setD]=useState(today());useEffect(()=>{const id=setI
    כל הנתונים נשמרים בטבלה אחת: public.docs (collection, id, data jsonb).
    ===================================================================== */
 const CFG=window.APP_CONFIG||{};
-const APP_VERSION=5; /* מספר גרסה: מעלים ב-1 בכל שחרור. גילי יכולה לחסום גרסאות ישנות יותר (config/system.minVersion) */
+const APP_VERSION=6; /* מספר גרסה: מעלים ב-1 בכל שחרור. גילי יכולה לחסום גרסאות ישנות יותר (config/system.minVersion) */
 const SB_URL=(CFG.SUPABASE_URL||'').startsWith('/')?location.origin+CFG.SUPABASE_URL:CFG.SUPABASE_URL;
 const sb=(window.supabase&&SB_URL&&CFG.SUPABASE_ANON_KEY)?window.supabase.createClient(SB_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true},global:{headers:{'X-Client-Info':'excelit/'+APP_VERSION}}}):null;
 let _sessionResolve;const sessionReady=new Promise(r=>{_sessionResolve=r});
