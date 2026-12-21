@@ -17,6 +17,7 @@ if (key.startsWith('sb_secret_') || /service_role/i.test(key)) {
 mkdirSync('public', { recursive: true });
 copyFileSync('src/index.html', 'public/index.html');
 copyFileSync('src/favicon.svg', 'public/favicon.svg');
+copyFileSync('src/tour.mp4', 'public/tour.mp4');
 writeFileSync(
   'public/config.js',
   'window.APP_CONFIG=' + JSON.stringify({ SUPABASE_URL: url, SUPABASE_ANON_KEY: key }) + ';\n'
