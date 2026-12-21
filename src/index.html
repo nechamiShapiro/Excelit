@@ -1434,9 +1434,8 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
       if(cn.num!==undefined)cells[cn.num]=num;
       if(cn.chk2!==undefined)cells[cn.chk2]=r.assignee||me;
       if(cn.d2!==undefined)cells[cn.d2]=d.split('-').reverse().join('/');
-      if(cn.s2!==undefined)cells[cn.s2]='לא תקין';
       if(cn.note2!==undefined&&note)cells[cn.note2]=note;
-      const c=await Store.setDoc('third',safeId(num),{num,src:'import',cells,lockc:cells.map(x=>!!x),first:g(meta.firstCol),second:r.assignee||g(meta.secondCol)||me,st2:'לא תקין',inc1:'',inc2:'',third:'',st3:'לא נבדק',note,d3:'',lock:{note:!!note},ts:Date.now()});
+      const c=await Store.setDoc('third',safeId(num),{num,src:'import',cells,lockc:cells.map(x=>!!x),first:g(meta.firstCol),second:r.assignee||g(meta.secondCol)||me,st2:'',inc1:'',inc2:'',third:'',st3:'לא נבדק',note,d3:'',lock:{note:!!note},ts:Date.now()});
       setMsg(c.ok?'התיק סומן כנבדק והועתק לבדיקות שלישיות':'התיק סומן כנבדק, אבל ההעתקה לבדיקות שלישיות נכשלה');
     }else setMsg('התיק סומן כנבדק');
   };
