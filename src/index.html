@@ -60,6 +60,7 @@ td{padding:8px;border-bottom:1px solid var(--line)}
 .t3nav button:hover{background:var(--c1);color:var(--lbl)}
 .scroll{overflow-x:auto}.locked{opacity:.45;filter:grayscale(1);pointer-events:none;user-select:none}
 .nav button{padding:10px 18px;color:#fff;background:transparent;border:0;border-bottom:3px solid transparent;cursor:pointer;font-weight:500;opacity:.8}
+.nav button:focus,.nav button:focus-visible{outline:0}
 .nav button[aria-current=page]{border-bottom-color:#fff;opacity:1;font-weight:700}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;animation:p 2s infinite}
 @keyframes p{50%{opacity:.3}}@keyframes sd{from{transform:translateX(100%);opacity:.6}to{transform:none;opacity:1}}.drawer{animation:sd .25s ease}@media (prefers-reduced-motion:reduce){.drawer{animation:none}}@media (prefers-reduced-motion:reduce){.dot{animation:none}}
@@ -496,7 +497,7 @@ function EditModal({r,me,onClose}){
     <h2 className="text-xl font-bold">עריכת בקשה ${r.num}</h2>
     <div><div className="text-sm mb-1" style=${{color:'var(--muted)'}}>בודקת שנייה</div><div className="font-medium">${me}</div></div>
     <div><div className="text-sm mb-1" style=${{color:'var(--muted)'}}>סטטוס</div><${Seg} label="סטטוס" opts=${STATUS} val=${st} onChange=${setSt}/></div>
-    <div><div className="text-sm mb-1" style=${{color:'var(--muted)'}}>יעד</div><${Seg} label="יעד" opts=${DESTS.slice(0,2)} val=${dest} onChange=${setDest}/></div>
+    <div><div className="text-sm mb-1" style=${{color:'var(--muted)'}}>יעד</div><${Seg} label="יעד" opts=${DESTS.slice(0,3)} val=${dest} onChange=${setDest}/></div>
     <div><label className="block text-sm mb-1" style=${{color:'var(--muted)'}} htmlFor="nt">הערה (לא חובה)</label><textarea id="nt" rows="3" maxLength="500" className="inp w-full" value=${note} onChange=${e=>setNote(e.target.value)}></textarea></div>
     <div className="text-sm" style=${{color:'var(--bad)'}}>${err}</div>
     <div className="flex gap-2 justify-end"><button className="btn" onClick=${onClose}>ביטול</button><button className="btn btn-p" disabled=${!st||busy} onClick=${save}>שמור שינויים</button></div>
@@ -1323,7 +1324,7 @@ function ImportWizard({me,reqs,olds,third,pages,prows,names,onClose}){
     }catch(err){setMsg('הייבוא נכשל. ודאי שזה קובץ אקסל תקין')}
     setBusy(false)};
   const expDup=async()=>setMsg(await saveXlsx(dup,'כפילויות-'+today()+'.xlsx'));
-  const dests=[['req','הבדיקות שלי / בדיקות שניות (בקשות עם תאריך של היום)'],['old','בדיקת תיקים ישנים'],['third','בדיקות שלישיות'],...pages.map(p=>['p:'+p.id,'עמוד: '+p.title]),['new','אחר (עמוד חדש)']];
+  const dests=[['req','הבדיקות שלי / בדיקות שניות (בקשות עם תאריך של היום)'],['third','בדיקות שלישיות'],...pages.map(p=>['p:'+p.id,'עמוד: '+p.title]),['new','אחר (עמוד חדש)']];
   const canAssign=dest==='third'||dest==='new'||dest.startsWith('p:');
   return html`<div role="dialog" aria-modal="true" aria-label="ייבוא מאקסל" className="fixed inset-0 flex items-center justify-center p-4" style=${{background:'rgba(0,0,0,.5)',zIndex:50}} onClick=${onClose}>
    <div className="card w-full max-w-lg space-y-4" style=${{maxHeight:'92vh',overflow:'auto'}} onClick=${e=>e.stopPropagation()}>
@@ -1524,7 +1525,7 @@ function App({user}){
   useEffect(()=>{if(!me)return;const beat=()=>Store.heartbeat(user.id,me);beat();const t=setInterval(()=>{if(!document.hidden)beat()},30000);const v=()=>{if(!document.hidden)beat()};document.addEventListener('visibilitychange',v);return()=>{clearInterval(t);document.removeEventListener('visibilitychange',v)}},[user.id,me]);
   const todays=reqs.filter(r=>r.date===day);
   const needAtt=!admin&&status==='live'&&isWork(day)&&!att.some(a=>a.name===me&&a.date===day&&a.tin);
-  const tabs=[[1,'הבדיקות שלי'],[2,'בדיקות שניות'],[3,'בדיקת תיקים ישנים'],[5,'בדיקות שלישיות'],[6,'בדיקה לפי חודשים'],...pages.map(p=>['c:'+p.id,p.title]),...(admin?[[4,'לוח בקרה'],[7,'חשבונות']]:[])];
+  const tabs=[[1,'הבדיקות שלי'],[2,'בדיקות שניות'],[5,'בדיקות שלישיות'],[6,'בדיקה לפי חודשים'],...pages.map(p=>['c:'+p.id,p.title]),...(admin?[[4,'לוח בקרה'],[7,'חשבונות']]:[])];
   const cur=tabs.some(t=>t[0]===page)?page:1;
   const st={live:['#4ADE80','מסונכרן עם מסד הנתונים המשותף בזמן אמת'],loading:['#FBBF24','מתחבר…'],slow:['#FBBF24','החיבור איטי, ייתכן שהנתונים לא מעודכנים'],error:['#F87171','אין גישה למסד הנתונים']}[status]||['#FBBF24',''];
   return html`<div>
