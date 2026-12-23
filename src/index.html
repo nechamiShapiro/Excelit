@@ -127,7 +127,7 @@ function makeSupabaseDb(){
     ensureChannel();if(!listeners.has(c))listeners.set(c,new Set());listeners.get(c).add(notifier);
     if(loaded.has(c))notifier();else ensureLoaded(c).catch(e=>errFn&&errFn(e));
     return()=>listeners.get(c).delete(notifier)};
-  setInterval(()=>{loaded.forEach(c=>ensureLoaded(c).catch(()=>{}))},60000);
+  let pollN=0;setInterval(()=>{pollN++;loaded.forEach(c=>{if(c==='mrows'&&pollN%10)return;ensureLoaded(c).catch(()=>{})})},60000);
   const docRef=(c,id)=>({
     set:async data=>{const{error}=await sb.from('docs').upsert({collection:c,id,data,updated_at:new Date().toISOString()},{onConflict:'collection,id'});if(error)throw error;apply(c,id,data)},
     update:async patch=>{const{data,error}=await sb.rpc('doc_merge',{p_collection:c,p_id:id,p_patch:patch});if(error)throw error;if(!data)throw new Error('document does not exist');apply(c,id,{...(bucket(c).get(id)||{}),...patch})},
