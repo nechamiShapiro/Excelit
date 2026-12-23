@@ -134,8 +134,9 @@ function makeSupabaseDb(){
 
 function makeStore(){
   let pres=[],reqs=[],olds=[],man=[],att=[],third=[],thirdCfg={},thirdMeta=null,oldMeta=null,pages=[],prows=[],months=[],mrows=[],names=DEFAULT_NAMES,status='loading',canWrite=true,db=null,snap;const subs=new Set();
+  let mOn=false,mDb=false,mGo=false;const startM=()=>{if(mGo||!mOn||!mDb)return;mGo=true;db.collection('mrows').onSnapshot(sn=>{mrows=sn.docs.map(d=>({id:d.id,...d.data()}));emit()},()=>{})};
   const emit=()=>{snap={pres,reqs,olds,man,att,third,thirdCfg,thirdMeta,oldMeta,pages,prows,months,mrows,names:[...names].sort((a,b)=>a.localeCompare(b,'he')),status,canWrite};subs.forEach(f=>f())};emit();
-  const api={subscribe(f){subs.add(f);return()=>subs.delete(f)},get:()=>snap};
+  const api={needMrows(){mOn=true;startM()},subscribe(f){subs.add(f);return()=>subs.delete(f)},get:()=>snap};
   const toList=sn=>sn.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(x.ts||0)-(y.ts||0));
   (async()=>{
     const timer=setTimeout(()=>{if(status==='loading'){status='slow';emit()}},10000);
@@ -145,7 +146,7 @@ function makeStore(){
       db=makeSupabaseDb();
       db.doc('config/team').onSnapshot(d=>{const v=d.exists&&d.data()&&d.data().names;names=Array.isArray(v)?v:DEFAULT_NAMES;emit()},()=>{});
       db.collection('months').onSnapshot(sn=>{months=sn.docs.map(d=>({id:d.id,...d.data()}));emit()},()=>{});
-      db.collection('mrows').onSnapshot(sn=>{mrows=sn.docs.map(d=>({id:d.id,...d.data()}));emit()},()=>{});
+      mDb=true;startM();
       db.doc('config/oldmeta').onSnapshot(d=>{oldMeta=d.exists&&d.data()?d.data():null;emit()},()=>{});
       db.doc('config/thirdmeta').onSnapshot(d=>{thirdMeta=d.exists&&d.data()?d.data():null;emit()},()=>{});
       db.doc('config/third').onSnapshot(d=>{thirdCfg=d.exists&&d.data()?d.data():{};emit()},()=>{});
@@ -286,7 +287,7 @@ function ExpiryNotice(){
 function OnlineSide({pres,names,meName}){
   const[open,setOpen]=useState(false);const[,setTick]=useState(0);useEffect(()=>{const t=setInterval(()=>setTick(x=>x+1),15000);return()=>clearInterval(t)},[]);
   useEffect(()=>{if(!open)return;const k=e=>{if(e.key==='Escape')setOpen(false)};document.addEventListener('keydown',k);return()=>document.removeEventListener('keydown',k)},[open]);
-  const now=Date.now();const seen=new Set();const on=pres.filter(p=>p.name&&now-(p.ts||0)<75000&&!seen.has(p.name)&&seen.add(p.name)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
+  const now=Date.now();const seen=new Set();const on=pres.filter(p=>p.name&&now-(p.ts||0)<150000&&!seen.has(p.name)&&seen.add(p.name)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'he'));
   const dot=n=>html`<span style=${{background:userColor(n,names),color:'#fff',width:30,height:30,borderRadius:'50%',display:'inline-flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:700,flex:'none'}}>${initials(n)}</span>`;
   return html`<div>
    <button type="button" onClick=${()=>setOpen(o=>!o)} aria-expanded=${open} aria-label=${'מחוברות עכשיו: '+on.length} style=${{position:'fixed',top:'42%',right:0,zIndex:40,background:'var(--brand)',color:'var(--brandtxt)',border:'2px solid #fff',borderInlineEnd:0,borderRadius:'10px 0 0 10px',padding:'10px 8px',cursor:'pointer',writingMode:'vertical-rl',fontWeight:600,fontSize:13,boxShadow:'0 2px 10px rgba(0,0,0,.35)',display:'flex',alignItems:'center',gap:6}}><span className="dot" style=${{background:'#4ADE80',display:'inline-block'}}></span>מחוברות עכשיו (${on.length})</button>
@@ -738,6 +739,7 @@ function CatCases({cat,fm,names}){
     ${rows.length>lim&&html`<button className="btn mt-2" onClick=${()=>setLim(lim+200)}>הצג עוד</button>`}`}</section>`;
 }
 function Dashboard({reqs,olds,names:namesTeam,day,man,att,third,pages,prows,me,mrows:mrowsAll,months}){
+  useEffect(()=>{Store.needMrows()},[]);
   const mrows=mrowsAll.filter(r=>!r.pre);
   /* גם מנהלות/שמות שאינם ברשימת הצוות, אם הזינו או העלו תיקים בקטגוריות, נכללים בגרף ובסיכום */
   const names=[...new Set([...namesTeam,...man.filter(m=>(+m.direct||0)+(+m.g12||0)+(+m.change||0)>0).map(m=>m.name).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'he'));
@@ -1478,6 +1480,7 @@ function MonthTab({mid,title,me,isAdmin,names,meta,rows,olds,third}){
     </div></div>`}</section>`;
 }
 function MonthsPage({me,isAdmin,names,months,mrows,olds,third}){
+  useEffect(()=>{Store.needMrows()},[]);
   const[sub,setSub]=useState('aug');
   const t=MONTHS.find(m=>m[0]===sub)[1];
   return html`<div className="space-y-4"><div role="tablist" aria-label="חודשים" className="flex flex-wrap gap-2">${MONTHS.map(([k,l])=>html`<button key=${k} role="tab" aria-selected=${sub===k} className="btn" onClick=${()=>setSub(k)} style=${{background:sub===k?'var(--brand)':'var(--card)',color:sub===k?'var(--brandtxt)':'var(--ink)',fontWeight:sub===k?700:500}}>${l}</button>`)}</div>
@@ -1506,7 +1509,7 @@ function SystemGate({user}){
   const am=user.app_metadata||{};const owner=am.role==='admin'&&am.name===OWNER_NAME;
   const[sys,setSys]=useState(null);
   const load=async()=>{try{const{data,error}=await sb.from('docs').select('data').eq('collection','config').eq('id','system').maybeSingle();if(error)return;setSys((data&&data.data)||{disabled:false})}catch(e){}};
-  useEffect(()=>{load();const t=setInterval(load,15000);return()=>clearInterval(t)},[]);
+  useEffect(()=>{load();const t=setInterval(load,30000);return()=>clearInterval(t)},[]);
   const writeSys=async patch=>{const nx={...(sys||{}),...patch,by:OWNER_NAME,ts:Date.now()};const{error}=await sb.from('docs').upsert({collection:'config',id:'system',data:nx,updated_at:new Date().toISOString()},{onConflict:'collection,id'});if(error)return 'הפעולה נכשלה: '+error.message;setSys(nx);return''};
   const setDownloadUrl=v=>writeSys({downloadUrl:v});const setDisabled=v=>writeSys({disabled:v});const setMinVersion=v=>writeSys({minVersion:v});
   if(sys===null)return html`<main className="min-h-screen flex items-center justify-center" style=${{color:'var(--muted)'}}>טוען…</main>`;
@@ -1539,7 +1542,7 @@ function App({user}){
   useEffect(()=>{let dead=false;(async()=>{let seen=false;try{seen=localStorage.getItem(tourKey)==='1'}catch(e){}if(seen)return;
     try{const{data,error}=await sb.from('docs').select('id').eq('collection','tour').eq('id',user.id).maybeSingle();if(!error&&data){try{localStorage.setItem(tourKey,'1')}catch(e){}return}}catch(e){}
     if(!dead)setTour(true)})();return()=>{dead=true}},[user.id]);
-  useEffect(()=>{if(!me)return;const beat=()=>Store.heartbeat(user.id,me);beat();const t=setInterval(()=>{if(!document.hidden)beat()},30000);const v=()=>{if(!document.hidden)beat()};document.addEventListener('visibilitychange',v);return()=>{clearInterval(t);document.removeEventListener('visibilitychange',v)}},[user.id,me]);
+  useEffect(()=>{if(!me)return;const beat=()=>Store.heartbeat(user.id,me);beat();const t=setInterval(()=>{if(!document.hidden)beat()},60000);const v=()=>{if(!document.hidden)beat()};document.addEventListener('visibilitychange',v);return()=>{clearInterval(t);document.removeEventListener('visibilitychange',v)}},[user.id,me]);
   const todays=reqs.filter(r=>r.date===day);
   const needAtt=!admin&&status==='live'&&isWork(day)&&!att.some(a=>a.name===me&&a.date===day&&a.tin);
   const tabs=[[1,'הבדיקות שלי'],[2,'בדיקות שניות'],[5,'בדיקות שלישיות'],[6,'בדיקה לפי חודשים'],...pages.map(p=>['c:'+p.id,p.title]),...(admin?[[4,'לוח בקרה'],[7,'חשבונות']]:[])];
