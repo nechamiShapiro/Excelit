@@ -188,7 +188,7 @@ function makeStore(){
     await Promise.all([worker(),worker(),worker(),worker()]);
     return{added,failed}};
   api.saveManual=async(name,date,v)=>{try{let h=5381;for(const c of String(name))h=((h*33)^c.codePointAt(0))>>>0;await db.collection('manual').doc(date+'_'+h.toString(36)).set({name,date,direct:v.direct,g12:v.g12,change:v.change,cases:v.cases||[],ts:Date.now()});return{ok:true}}catch(e){return{ok:false}}};
-  api.saveAtt=async(name,date,tin,tout)=>{try{let h=5381;for(const c of String(name))h=((h*33)^c.codePointAt(0))>>>0;const aid=date+'_'+h.toString(36),ex=att.find(a=>a.id===aid);await db.collection('attendance').doc(aid).set({name,date,tin:tin||'',tout:tout||'',ts:Date.now(),first:(ex&&ex.first)||(ex&&ex.ts)||Date.now()});return{ok:true}}catch(e){return{ok:false}}};
+  api.saveAtt=async(name,date,tin,tout)=>{try{let h=5381;for(const c of String(name))h=((h*33)^c.codePointAt(0))>>>0;const aid=date+'_'+h.toString(36),ex=att.find(a=>a.id===aid);await db.collection('attendance').doc(aid).set({name,date,tin:tin||'',tout:tout||'',ts:Date.now(),first:(ex&&ex.first)||(tin?((ex&&ex.tin)?ex.ts:Date.now()):'')});return{ok:true}}catch(e){return{ok:false}}};
   api.setDoc=async(coll,id,data)=>{try{await db.collection(coll).doc(id).set(data);return{ok:true}}catch(e){return{ok:false}}};
   api.updDoc=async(coll,id,patch)=>{try{await db.collection(coll).doc(id).update(patch);return{ok:true}}catch(e){return{ok:false}}};
   api.delDoc=async(coll,id)=>{try{await db.collection(coll).doc(id).delete();return{ok:true}}catch(e){return{ok:false}}};
@@ -369,7 +369,7 @@ function AccountsPage({names,meId,att=[],day}){
       <td className="p-2" dir="ltr" style=${{textAlign:'right'}}>${u.contact_email||'כניסה לפי שם'}</td>
       <td className="p-2">${e&&u.id!==meId?html`<select className="inp" value=${e.role} onChange=${x=>setEd({...e,role:x.target.value})}><option value="user">בודקת</option><option value="admin">מנהלת</option></select>`:(u.role==='admin'?'מנהלת':'בודקת')}</td>
       <td className="p-2">${u.disabled?'מושבת':u.must_setup?'ממתין להגדרה ראשונה':'פעיל'}</td>
-      <td className="p-2">${(()=>{const a=att.find(x=>x.date===day&&x.name===u.name&&(x.tin||x.tout));const t=a&&(a.first||a.ts);return t?new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):html`<span style=${{color:'var(--muted)'}}>טרם עדכנה</span>`})()}</td>
+      <td className="p-2">${(()=>{const a=att.find(x=>x.date===day&&x.name===u.name&&x.tin);const t=a&&(a.first||a.ts);return t?new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):html`<span style=${{color:'var(--muted)'}}>טרם עדכנה</span>`})()}</td>
       <td className="p-2">${e?html`<div className="flex flex-col gap-2" style=${{minWidth:190}}>
         <input className="inp" placeholder="סיסמה זמנית חדשה (לא חובה)" value=${e.password} onChange=${x=>setEd({...e,password:x.target.value})} dir="ltr"/>
         <div className="flex gap-2"><button className="btn btn-p" disabled=${busy} onClick=${async()=>{const b={action:'update',id:u.id,name:e.name,role:e.role};if(e.password)b.password=e.password;if(await run(b,'החשבון עודכן'))setEd(null)}}>שמירה</button><button className="btn" onClick=${()=>setEd(null)}>ביטול</button></div></div>`
@@ -1551,7 +1551,7 @@ function TourVideo({onClose,onWatched}){
 }
 function App({user}){
   const admin=(user.app_metadata||{}).role==='admin';
-  const me=(user.app_metadata||{}).name||user.email||'';const[prof,setProf]=useState(false);const[tour,setTour]=useState(false);const[page,setPage]=useState(1);const[attForce,setAttForce]=useState(false);
+  const me=(user.app_metadata||{}).name||user.email||'';const[prof,setProf]=useState(false);const[tour,setTour]=useState(false);const[exitMsg,setExitMsg]=useState('');const[page,setPage]=useState(1);const[attForce,setAttForce]=useState(false);
   const{reqs,olds,man,att,third,pages,prows,months,mrows,names,status,canWrite,pres}=useStore();const day=useToday();
   const tourKey='excelit_tour_'+user.id;
   const closeTour=async failed=>{setTour(false);if(failed===true)await markSeen()};
@@ -1564,13 +1564,19 @@ function App({user}){
   const needAtt=!admin&&status==='live'&&isWork(day)&&!att.some(a=>a.name===me&&a.date===day&&a.tin);
   const tabs=[[1,'הבדיקות שלי'],[2,'בדיקות שניות'],[5,'בדיקות שלישיות'],[6,'בדיקה לפי חודשים'],...pages.map(p=>['c:'+p.id,p.title]),...(admin?[[4,'לוח בקרה'],[7,'חשבונות']]:[])];
   const cur=tabs.some(t=>t[0]===page)?page:1;
+  const markExit=async()=>{if(!isWork(day)){setExitMsg('אין נוכחות בימי שישי ושבת');setTimeout(()=>setExitMsg(''),4000);return}
+    const d=new Date(),t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+    const rec=att.find(a=>a.date===day&&a.name===me)||{};
+    const r=await Store.saveAtt(me,day,rec.tin||'',t);
+    setExitMsg(r.ok?'שעת היציאה נרשמה: '+t+(rec.tin?'':' (לא הוזנה שעת כניסה)'):'הרישום נכשל, נסי שוב');setTimeout(()=>setExitMsg(''),5000)};
   const st={live:['#4ADE80','מסונכרן עם מסד הנתונים המשותף בזמן אמת'],loading:['#FBBF24','מתחבר…'],slow:['#FBBF24','החיבור איטי, ייתכן שהנתונים לא מעודכנים'],error:['#F87171','אין גישה למסד הנתונים']}[status]||['#FBBF24',''];
   return html`<div>
    <header style=${{background:'var(--brand)',color:'#fff'}}>
     <div className="max-w-6xl mx-auto px-4 pt-3 flex flex-wrap items-center justify-between gap-2">
      <div className="flex items-center gap-2"><${Logo} s=${34}/><${Brand} s=${22} he=${true}/></div>
      <div className="flex items-center gap-3 text-sm"><span><span className="dot ml-1" style=${{background:st[0]}}></span>${st[1]}</span><span>שלום, ${me}${admin?' (מנהל)':''}</span>
-      <button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setTour(true)}>סרטון הדרכה</button><button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setProf(true)}>הפרופיל שלי</button><button className="btn" style=${{padding:'4px 12px'}} onClick=${hardSignOut}>התנתקות</button></div></div>
+      ${exitMsg&&html`<span role="status" style=${{background:'rgba(255,255,255,.18)',borderRadius:8,padding:'3px 10px'}}>${exitMsg}</span>`}
+      <button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setTour(true)}>סרטון הדרכה</button><button className="btn" style=${{padding:'4px 12px'}} title="רושם את שעת היציאה שלך בנוכחות של היום" onClick=${markExit}>יציאה</button><button className="btn" style=${{padding:'4px 12px'}} onClick=${()=>setProf(true)}>הפרופיל שלי</button><button className="btn" style=${{padding:'4px 12px'}} onClick=${hardSignOut}>התנתקות</button></div></div>
     <nav className="nav max-w-6xl mx-auto px-4 flex overflow-x-auto">${tabs.map(([k,l])=>html`<button key=${k} aria-current=${cur===k?'page':undefined} onClick=${()=>setPage(k)}>${l}</button>`)}</nav>
    </header>
    <main className=${(cur===5||cur===6?'max-w-none':'max-w-6xl')+' mx-auto p-4'+(needAtt?' locked':'')} aria-disabled=${needAtt?'true':undefined} inert=${needAtt?'':undefined}>${!canWrite&&html`<div className="card mb-4" style=${{color:'var(--q)',background:'var(--qbg)'}}>יש לך הרשאת צפייה בלבד, ולכן אי אפשר להוסיף או לערוך. בקשי מבעלת המערכת הרשאת Contributor.</div>`}${status==='loading'?html`<div className="card">טוען נתונים…</div>`:status==='error'?html`<div className="card" style=${{color:'var(--bad)'}}>אין גישה למסד הנתונים. ודאי שאת מחוברת ל-Claude ושהמערכת שותפה איתך, ואז רענני את הדף.</div>`:cur===1?html`<${MyChecks} me=${me} reqs=${todays} names=${names} day=${day} man=${man} att=${att} admin=${admin}/>`:cur===2?html`<${Second} me=${me} reqs=${todays.filter(r=>!r.skip2)} names=${names} day=${day}/>`:cur===3?html`<${OldFiles} me=${me} olds=${olds} names=${names} isAdmin=${admin}/>`:cur===6?html`<${MonthsPage} me=${me} isAdmin=${admin} names=${names} months=${months} mrows=${mrows} olds=${olds} third=${third}/>`:cur===5?html`<${ThirdPage} me=${me} olds=${olds} third=${third} names=${names} isAdmin=${admin}/>`:typeof cur==='string'?html`<${CustomPage} page=${pages.find(p=>'c:'+p.id===cur)} rows=${prows.filter(r=>r.pid===cur.slice(2))} isAdmin=${admin} me=${me} names=${names}/>`:cur===7&&admin?html`<${AccountsPage} names=${names} meId=${user.id} att=${att} day=${day}/>`:cur===4&&admin?html`<${Dashboard} reqs=${reqs} olds=${olds} names=${names} day=${day} man=${man} att=${att} third=${third} pages=${pages} prows=${prows} me=${me} mrows=${mrows} months=${months}/>`:null}</main>
