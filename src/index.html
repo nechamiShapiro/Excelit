@@ -83,7 +83,9 @@ const today=()=>new Date().toLocaleDateString('en-CA');
 /* לחצן ימני: אם לא נבחר טקסט, בוחר את תוכן התא/האלמנט שעליו לחצו, כדי שאפשר יהיה להעתיק */
 document.addEventListener('contextmenu',e=>{try{const t=e.target;if(!t||!t.closest||t.closest('input,textarea,select,video,button,a'))return;const sel=window.getSelection();if(!sel||String(sel).trim())return;const c=t.closest('td,th,b,span,h2,h3,li')||t;const txt=(c.textContent||'').trim();if(!txt||txt.length>300)return;const r=document.createRange();r.selectNodeContents(c);sel.removeAllRanges();sel.addRange(r)}catch(_){}},true);
 const addDays=(d,n)=>{const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return t.toLocaleDateString('en-CA')};
+const nameHash=n=>{let h=5381;for(const c of String(n))h=((h*33)^c.codePointAt(0))>>>0;return h.toString(36)};
 const safeId=n=>String(n).trim().replace(/[^A-Za-z0-9_\-.~:@+]/g,c=>'~'+c.codePointAt(0).toString(16)+'~');
+const reqId=(n,f,d)=>safeId(n)+'_'+d+'_'+nameHash(f);
 const COL='requests',OLD='old',HOLDER='t'+Math.random().toString(36).slice(2);
 function useToday(){const[d,setD]=useState(today());useEffect(()=>{const id=setInterval(()=>setD(today()),15000);return()=>clearInterval(id)},[]);return d}
 
@@ -173,9 +175,9 @@ function makeStore(){
   api.add=async(num,first,opts)=>{
     if(!db)return{ok:false,reason:'err'};
     const n=String(num).trim();
-    if(reqs.some(r=>r.num===n))return{ok:false,reason:'dup'};
+    if(reqs.some(r=>r.num===n&&r.first===first&&r.date===today()))return{ok:false,reason:'dup'};
     try{
-      const ref=db.collection(COL).doc(safeId(n));
+      const ref=db.collection(COL).doc(reqId(n,first,today()));
       const cr=await ref.create({num:n,first,second:'',status:'לא נבדק',dest:'',note:(opts&&opts.note)||'',date:today(),ts:Date.now(),...(opts&&opts.skip2?{skip2:true}:{})});
       if(!cr.created)return{ok:false,reason:'dup'};
       return{ok:true};
@@ -445,7 +447,7 @@ function MyChecks({me,reqs,names,day,man,att,admin}){
   const myCases=(base.cases||[]).slice().reverse();
   const writeMan=async(next)=>{const r=await Store.saveManual(me,day,next);try{localStorage.setItem(LK,JSON.stringify(next))}catch(e){}return r};
   const addCase=async()=>{const n=cnum.trim();if(!n||!ccat||cbusy)return;
-    if(man.some(m=>m.date===day&&(m.cases||[]).some(c=>c.num===n))){setCnote({ok:false,t:'התיק '+n+' כבר נרשם היום, ולכן לא נשמר. תיק שחזר ביום אחר אפשר להוסיף שוב'});return}
+    if(man.some(m=>m.date===day&&m.name===me&&(m.cases||[]).some(c=>c.num===n))){setCnote({ok:false,t:'את כבר רשמת את התיק '+n+' היום, ולכן לא נשמר. בת אחרת, או ביום אחר, אפשר'});return}
     setCbusy(true);const next={direct:+base.direct||0,g12:+base.g12||0,change:+base.change||0,cases:[...(base.cases||[]),{num:n,cat:ccat,ts:Date.now(),at:new Date().getHours()+':'+String(new Date().getMinutes()).padStart(2,'0')}]};next[ccat]+=1;
     const r=await writeMan(next);setCbusy(false);
     if(r.ok){setCnum('');setCnote({ok:true,t:'התיק '+n+' נרשם בקטגוריה ״'+catName(ccat)+'״ ונספר בהספק שלך'})}else setCnote({ok:false,t:'השמירה נכשלה, נסי שוב'})};
@@ -464,7 +466,7 @@ function MyChecks({me,reqs,names,day,man,att,admin}){
   const save=async()=>{const n=num.trim();if(!n||busy)return;
     setBusy(true);const res=await Store.add(n,me,{note:fnote.trim().slice(0,500)});setBusy(false);
     if(res.ok){setNum('');setFnote('');setNote({ok:true,t:'הבקשה '+n+' נשמרה'})}
-    else setNote({ok:false,t:res.reason==='dup'?'מספר הבקשה '+n+' כבר קיים במערכת, ולכן לא נשמר':'השמירה נכשלה. בדקי את החיבור ונסי שוב'})};
+    else setNote({ok:false,t:res.reason==='dup'?'את כבר הזנת את הבקשה '+n+' היום, ולכן לא נשמרה. בת אחרת, או ביום אחר, אפשר':'השמירה נכשלה. בדקי את החיבור ונסי שוב'})};
   return html`<div className="space-y-4">
    <div className="flex items-center justify-between gap-3"><div style=${{color:'var(--muted)'}}>${wdName(day)}, ${fmtD(day)}</div>
     ${!admin&&html`<button className="btn btn-p inline-flex items-center gap-2" onClick=${()=>setAttOpen(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>נוכחות</button>`}</div>
@@ -540,7 +542,7 @@ function Second({me,reqs,names,day}){
   const rows=reqs.filter(r=>COLS2.every(([k,,g])=>!fl[k]||fl[k].includes(String(g(r))))).slice().reverse();
   const active=Object.keys(fl).filter(k=>fl[k]);
   const setCol=(k,v)=>setFl(p=>{const n={...p};if(v)n[k]=v;else delete n[k];return n});
-  const search=()=>{const n=q.trim();if(!n)return;const r=reqs.find(x=>x.num===n);if(r){setMiss('');setEd(r)}else setMiss('לא נמצאה בקשה מהיום עם המספר '+n)};
+  const search=()=>{const n=q.trim();if(!n)return;const cs=reqs.filter(x=>x.num===n),r=cs.find(x=>!x.second)||cs[0];if(r){setMiss('');setEd(r)}else setMiss('לא נמצאה בקשה מהיום עם המספר '+n)};
   const openPop=(k,title,e)=>{const b=e.currentTarget.getBoundingClientRect();setPop({k,title,top:b.bottom+4,left:Math.max(8,Math.min(b.left,window.innerWidth-270))})};
   return html`<section className="card"><h2 className="font-bold mb-3">בדיקות שניות: ${day}</h2>
    <div className="flex flex-wrap gap-3 mb-1">
@@ -706,12 +708,12 @@ async function importCases(file,cat,me,names,man,onMsg){
   let wb;try{wb=await readWb(file)}catch(e){return{ok:false,t:'לא הצלחתי לקרוא את הקובץ. ודאי שזה קובץ אקסל תקין'}}
   let rows=null,sn='';for(const n of wb.SheetNames){const r=parseCatSheet(wb.Sheets[n]);if(r&&r.length){rows=r;sn=n;break}}
   if(!rows)return{ok:false,t:'לא נמצאו תיקים בקובץ. הכותרות שאני מחפשת: ״מספר סידורי״, ״מזהה בקשה״, ״יעד״, ״זמן העברה״, ״שם מלא״ (בגיליונות: '+wb.SheetNames.join(', ')+')'};
-  const have=new Set();man.forEach(m=>(m.cases||[]).forEach(c=>have.add(m.date+'|'+c.num)));
+  const have=new Set();man.forEach(m=>(m.cases||[]).forEach(c=>have.add(m.date+'|'+m.name+'|'+c.num)));
   const nmap={};names.forEach(n=>nmap[nk(n)]=n);
   let dup=0,other=0,nodate=0;const groups={};const seen=new Set();
   rows.forEach(r=>{let w=r.when;if(!w){w={date:today(),time:''};nodate++}
-    const dk=w.date+'|'+r.num;if(have.has(dk)||seen.has(dk)){dup++;return}seen.add(dk);
-    let nm=nmap[nk(r.name)];if(!nm){nm=me;other++}
+    let nm=nmap[nk(r.name)];const dk=w.date+'|'+(nm||me)+'|'+r.num;if(have.has(dk)||seen.has(dk)){dup++;return}seen.add(dk);
+    if(!nm){nm=me;other++}
     const k=nm+'|'+w.date;(groups[k]||(groups[k]={name:nm,date:w.date,items:[]})).items.push({num:r.num,cat,ts:Date.now(),rid:r.rid,dest:r.dest,at:w.time,src:'xlsx'})});
   const gl=Object.values(groups);let added=0,failed=0,i=0;
   for(const g of gl){
@@ -719,7 +721,7 @@ async function importCases(file,cat,me,names,man,onMsg){
     const b=man.find(m=>m.name===g.name&&m.date===g.date)||{};
     const next={direct:+b.direct||0,g12:+b.g12||0,change:+b.change||0,cases:[...(b.cases||[]),...g.items]};next[cat]+=g.items.length;
     const r=await Store.saveManual(g.name,g.date,next);if(r.ok)added+=g.items.length;else failed+=g.items.length}
-  return{ok:added>0||!failed,t:'נקראו '+rows.length+' שורות. נקלטו '+added+' תיקים בקטגוריה ״'+catLabel(cat)+'״'+(dup?'. דולגו '+dup+' כפולים (אותו תיק כבר נרשם באותו יום)':'')+(other?'. '+other+' תיקים עם שם שלא ברשימת הצוות נרשמו על שמך':'')+(nodate?'. '+nodate+' ללא תאריך תקין נרשמו להיום':'')+(failed?'. נכשלו '+failed:'')};
+  return{ok:added>0||!failed,t:'נקראו '+rows.length+' שורות. נקלטו '+added+' תיקים בקטגוריה ״'+catLabel(cat)+'״'+(dup?'. דולגו '+dup+' כפולים (אותה בודקת כבר רשמה את התיק באותו יום)':'')+(other?'. '+other+' תיקים עם שם שלא ברשימת הצוות נרשמו על שמך':'')+(nodate?'. '+nodate+' ללא תאריך תקין נרשמו להיום':'')+(failed?'. נכשלו '+failed:'')};
 }
 function CatCases({cat,fm,names}){
   const lab=catLabel(cat),color=(CAT_LIST.find(c=>c[0]===cat)||[])[2];
@@ -969,10 +971,10 @@ async function importRequestsFile(file,reqs,me,onProg){
   try{
     const wb=await readWb(file);let raw=[];
     for(const nm of wb.SheetNames){const p=parseSheet(wb.Sheets[nm]);if(p.rows.some(o=>String(o.num||'').trim())){raw=p.rows;break}}
-    const ds=dupScan(wb),have=new Set(reqs.map(r=>String(r.num))),items=[],base=Date.now();let noNum=0,exist=0,noFirst=0,dn=0;
-    raw.forEach(o=>{const n=String(o.num||'').trim();if(!n){noNum++;return}if(ds.dupSet.has(n)){dn++;return}if(have.has(n)){exist++;return}
-      const f=String(o.first||'').trim();if(!f)noFirst++;const st=String(o.status||'').trim();
-      items.push({id:safeId(n),data:{num:n,first:f||me,second:o.second||'',status:STATUS.includes(st)?st:'לא נבדק',dest:o.dest||'',note:o.note||'',date:today(),ts:base+items.length}})});
+    const ds=dupScan(wb),have=new Set(reqs.map(r=>String(r.num)+'|'+r.first+'|'+r.date)),items=[],base=Date.now();let noNum=0,exist=0,noFirst=0,dn=0;
+    raw.forEach(o=>{const n=String(o.num||'').trim();if(!n){noNum++;return}if(ds.dupSet.has(n)){dn++;return}
+      const f=String(o.first||'').trim();const hk=n+'|'+(f||me)+'|'+today();if(have.has(hk)){exist++;return}have.add(hk);if(!f)noFirst++;const st=String(o.status||'').trim();
+      items.push({id:reqId(n,f||me,today()),data:{num:n,first:f||me,second:o.second||'',status:STATUS.includes(st)?st:'לא נבדק',dest:o.dest||'',note:o.note||'',date:today(),ts:base+items.length}})});
     const sheets=ds.sheet?[ds.sheet]:null;
     if(!items.length)return{msg:'לא יובאו בקשות חדשות ('+exist+' כבר קיימות, '+noNum+' בלי מספר)'+dupMsg(ds,dn),sheets};
     const res=await Store.bulk(COL,items,n=>onProg&&onProg(n,items.length));
